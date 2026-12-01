@@ -52,7 +52,11 @@ printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.do
   > /etc/apt/sources.list.d/docker.list
 apt-get update
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-systemctl enable --now docker
+systemctl daemon-reload
+systemctl reset-failed docker.socket docker.service
+systemctl enable docker.socket docker.service
+systemctl restart docker.socket
+systemctl restart docker.service
 
 if [[ -d "$INSTALL_DIR/.git" ]]; then
   git -C "$INSTALL_DIR" pull --ff-only
