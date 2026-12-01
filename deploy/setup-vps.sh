@@ -19,6 +19,10 @@ case "${ID:-}" in
   *) fail "This installer supports Ubuntu and Debian only." ;;
 esac
 [[ -n "${VERSION_CODENAME:-}" ]] || fail "The OS release codename is unavailable."
+HOST_NGINX_ACTIVE=false
+if systemctl is-active --quiet nginx; then
+  HOST_NGINX_ACTIVE=true
+fi
 
 DOMAIN="${DOMAIN:-}"
 if [[ -z "$DOMAIN" ]]; then
@@ -41,7 +45,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git gnupg openssl certbot
+apt-get install -y ca-certificates curl git gnupg openssl certbot python3-certbot-nginx
 
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL "https://download.docker.com/linux/${ID}/gpg" \
@@ -53,10 +57,12 @@ printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.do
 apt-get update
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 systemctl daemon-reload
-systemctl reset-failed docker.socket docker.service
 systemctl enable docker.socket docker.service
-systemctl restart docker.socket
-systemctl restart docker.service
+if ! systemctl is-active --quiet docker.socket || ! systemctl is-active --quiet docker.service; then
+  systemctl reset-failed docker.socket docker.service
+  systemctl restart docker.socket
+  systemctl start docker.service
+fi
 
 if [[ -d "$INSTALL_DIR/.git" ]]; then
   git -C "$INSTALL_DIR" pull --ff-only
@@ -116,8 +122,15 @@ if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; the
   ufw allow 443/tcp
 fi
 
-certbot certonly --standalone --non-interactive --agree-tos --keep-until-expiring \
-  --email "$LETSENCRYPT_EMAIL" --domain "$DOMAIN"
+if [[ "$HOST_NGINX_ACTIVE" == true ]]; then
+  if [[ ! -s "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" || ! -s "/etc/letsencrypt/live/$DOMAIN/privkey.pem" ]]; then
+    certbot --nginx --non-interactive --agree-tos --keep-until-expiring \
+      --email "$LETSENCRYPT_EMAIL" --domain "$DOMAIN" --domain "www.$DOMAIN"
+  fi
+else
+  certbot certonly --standalone --non-interactive --agree-tos --keep-until-expiring \
+    --email "$LETSENCRYPT_EMAIL" --domain "$DOMAIN"
+fi
 
 compose=(docker compose --env-file "$DEPLOY_DIR/.env" -f "$DEPLOY_DIR/docker-compose.yml")
 "${compose[@]}" up -d mongo
@@ -126,13 +139,22 @@ if [[ ! -f "$INSTALL_DIR/.setup-seeded" ]]; then
   "${compose[@]}" run --rm backend node dist/scripts/seed.js
   touch "$INSTALL_DIR/.setup-seeded"
 fi
-"${compose[@]}" up -d --build
+if [[ "$HOST_NGINX_ACTIVE" == true ]]; then
+  "${compose[@]}" up -d --build
+  "$DEPLOY_DIR/configure-host-nginx.sh"
+else
+  "${compose[@]}" --profile standalone up -d --build
+fi
 
 install -m 0755 -d /etc/letsencrypt/renewal-hooks/deploy
 cat > /etc/letsencrypt/renewal-hooks/deploy/ecommerce-nginx-reload <<'HOOK'
 #!/bin/sh
 set -eu
-/usr/bin/docker compose --env-file /opt/ecommerce/deploy/.env -f /opt/ecommerce/deploy/docker-compose.yml exec -T nginx nginx -s reload
+if systemctl is-active --quiet nginx; then
+  systemctl reload nginx
+else
+  /usr/bin/docker compose --env-file /opt/ecommerce/deploy/.env -f /opt/ecommerce/deploy/docker-compose.yml exec -T nginx nginx -s reload
+fi
 HOOK
 chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/ecommerce-nginx-reload
 systemctl enable --now certbot.timer

@@ -65,7 +65,8 @@ npm run android
    - Keep `SATIM_ENABLED=false` until official SATIM merchant credentials and return/fail HTTPS URLs are issued.
    - Set `SATIM_ENABLED=true`, `SATIM_API_URL`, `SATIM_USERNAME`, `SATIM_PASSWORD`, `SATIM_RETURN_URL`, and `SATIM_FAIL_URL` in production environment variables.
 4. **SSL & Deployment**:
-   - Use `deploy/docker-compose.yml` + `deploy/nginx.conf` with valid TLS certificates (`certbot`) so all storefront, API, and payment callbacks run over HTTPS.
+   - Use `deploy/docker-compose.yml` with valid TLS certificates (`certbot`) so all storefront, API, and payment callbacks run over HTTPS.
+   - The VPS installer detects an already-running host Nginx and routes only the selected site through `deploy/nginx-host.conf`; it backs up that site's current config and leaves other Nginx virtual hosts alone. If host Nginx is not active, it uses the standalone Docker Nginx profile and needs ports 80/443 free.
    - Build Android APK / AAB with EAS:
      ```bash
      cd mobile
@@ -89,7 +90,7 @@ For a fresh Ubuntu/Debian VPS, point the domain's DNS record to the server, allo
 curl -fsSL https://raw.githubusercontent.com/NouNouDz/ecommerce/main/deploy/setup-vps.sh | sudo bash
 ```
 
-The installer asks for the domain, certificate email, and admin login email; it installs Docker, obtains HTTPS certificates, generates secrets and an admin password, seeds the sample catalog, and starts the services. Save the generated admin password when it is displayed. The app remains dependent on you replacing sample inventory and completing your genuine business/legal settings before taking orders. SATIM remains disabled until its credentials are configured.
+The installer asks for the domain, certificate email, and admin login email; it installs Docker, obtains or reuses HTTPS certificates, generates secrets and an admin password, seeds the sample catalog, and starts the services. When an existing host Nginx site matches the selected domain, the installer asks before replacing that site's routing and saves a backup; unrelated virtual hosts are left untouched. Save the generated admin password when it is displayed. The app remains dependent on you replacing sample inventory and completing your genuine business/legal settings before taking orders. SATIM remains disabled until its credentials are configured.
 
 ---
 

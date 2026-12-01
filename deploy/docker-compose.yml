@@ -18,6 +18,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:14000:4000"
     environment:
       PORT: 4000
       NODE_ENV: production
@@ -44,11 +46,15 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    ports:
+      - "127.0.0.1:13000:3000"
     environment:
       NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?Set PUBLIC_API_URL in deploy/.env}
 
   nginx:
     image: nginx:1.27-alpine
+    profiles:
+      - standalone
     restart: unless-stopped
     depends_on:
       - web
