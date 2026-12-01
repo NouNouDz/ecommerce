@@ -62,8 +62,9 @@ npm run android
 2. **Security Secrets**:
    - Set a strong `JWT_SECRET` and change `ADMIN_PASSWORD` in `backend/.env`.
 3. **SATIM Activation (Only When Approved)**:
-   - Keep `SATIM_ENABLED=false` until official SATIM merchant credentials and return/fail HTTPS URLs are issued.
-   - Set `SATIM_ENABLED=true`, `SATIM_API_URL`, `SATIM_USERNAME`, `SATIM_PASSWORD`, `SATIM_RETURN_URL`, and `SATIM_FAIL_URL` in production environment variables.
+   - Keep `SATIM_ENABLED=false` until SATIM has approved the merchant account and issued production credentials and the production API endpoint.
+   - Configure `SATIM_ENABLED=true`, `SATIM_API_URL`, `SATIM_USERNAME`, `SATIM_PASSWORD`, `SATIM_RETURN_URL`, and `SATIM_FAIL_URL` in the VPS's private `deploy/.env`; set `SATIM_TERMINAL_ID` too if SATIM issued one. Use the HTTPS URLs `https://YOUR_DOMAIN/order/payment-return` and `https://YOUR_DOMAIN/order/payment-failed`.
+   - Never commit or share SATIM credentials in chat. After changing the environment, recreate the backend container so it receives the new values.
 4. **SSL & Deployment**:
    - Use `deploy/docker-compose.yml` with valid TLS certificates (`certbot`) so all storefront, API, and payment callbacks run over HTTPS.
    - The VPS installer detects an already-running host Nginx and routes only the selected site through `deploy/nginx-host.conf`; it backs up that site's current config and leaves other Nginx virtual hosts alone. If host Nginx is not active, it uses the standalone Docker Nginx profile and needs ports 80/443 free.
