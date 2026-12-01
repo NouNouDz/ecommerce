@@ -1,0 +1,15 @@
+{
+  "name": "dz-electronics-ecommerce",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:shared": "npm --prefix shared run build",
+    "build:backend": "npm --prefix shared run build && npm --prefix backend run build",
+    "build:web": "npm --prefix shared run build && npm --prefix web run build",
+    "seed": "npm --prefix backend run seed",
+    "test:backend": "npm --prefix backend test",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix web run dev",
+    "dev:mobile": "npm --prefix mobile run start"
+  }
+}
