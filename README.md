@@ -92,6 +92,17 @@ curl -fsSL https://raw.githubusercontent.com/NouNouDz/ecommerce/main/deploy/setu
 
 The installer asks for the domain, certificate email, and admin login email; it installs Docker, obtains or reuses HTTPS certificates, generates secrets and an admin password, seeds the sample catalog, and starts the services. When an existing host Nginx site matches the selected domain, the installer asks before replacing that site's routing and saves a backup; unrelated virtual hosts are left untouched. Save the generated admin password when it is displayed. The app remains dependent on you replacing sample inventory and completing your genuine business/legal settings before taking orders. SATIM remains disabled until its credentials are configured.
 
+To verify a VPS deployment, run:
+
+```bash
+cd /opt/ecommerce
+sudo nginx -t
+sudo docker compose --env-file deploy/.env -f deploy/docker-compose.yml ps
+curl -I https://YOUR_DOMAIN
+```
+
+The generated `deploy/.env` is root-readable only, so run Compose with `sudo`.
+
 ---
 
 ## Verification Tests
