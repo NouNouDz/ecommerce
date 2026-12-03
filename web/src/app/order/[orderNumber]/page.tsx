@@ -162,7 +162,8 @@ function OrderConfirmationContent() {
           </p>
           {order.satimReceipt?.approvalCode && (
             <p className="text-xs text-[#6E6E73]">
-              SATIM Approval: <span className="font-mono font-medium">{order.satimReceipt.approvalCode}</span>
+              {locale === 'ar' ? 'رمز التفويض :' : 'Code d’autorisation :'}{' '}
+              <span className="font-mono font-medium">{order.satimReceipt.approvalCode}</span>
             </p>
           )}
         </div>

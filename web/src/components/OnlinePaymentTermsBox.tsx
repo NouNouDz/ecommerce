@@ -22,37 +22,41 @@ export function OnlinePaymentTermsBox({
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F]">
           {isAr
-            ? 'الشروط العامة للبيع والدفع الإلكتروني (CIB / الذهبية)'
-            : 'Conditions générales de vente et de paiement en ligne (CIB / EDAHABIA)'}
+            ? 'الشروط العامة للاستخدام والبيع والدفع الإلكتروني'
+            : 'Conditions générales d’utilisation, de vente et de paiement en ligne'}
         </h3>
-        <Link href="/terms" target="_blank" className="text-[11px] font-semibold text-[#0071E3] hover:underline shrink-0">
-          {isAr ? 'اقرأ النص الكامل' : 'Lire tout'}
+        <Link
+          href="/terms"
+          target="_blank"
+          className="text-[11px] font-semibold text-[#0071E3] hover:underline shrink-0"
+        >
+          {isAr ? 'قراءة الشروط كاملة' : 'Lire les CGU / CGV'}
         </Link>
       </div>
 
-      <div className="max-h-36 overflow-y-auto rounded-xl border border-[#E5E5E7] bg-[#FAFAFA] p-3 text-xs leading-relaxed text-[#6E6E73] space-y-2">
+      <div className="max-h-44 overflow-y-auto rounded-xl border border-[#E5E5E7] bg-[#FAFAFA] p-3 text-xs leading-relaxed text-[#6E6E73] space-y-2">
         {isAr ? (
           <>
             <p>
-              <strong className="text-[#1D1D1F]">1. شروط بيع المنتجات:</strong> جميع المنتجات المعروضة هي سلع إلكترونية مادية أصلية مسعرة بالدينار الجزائري (DZD) شاملة لرسوم التوصيل المحددة حسب الولاية قبل التأكيد.
+              <strong className="text-[#1D1D1F]">1. شروط استخدام المنصة (CGU) :</strong> يلتزم المستخدم بتقديم معلومات صحيحة وكاملة عند الطلب (الاسم، رقم الهاتف الجزائري، العنوان) وعدم استخدام أي وسائل آلية أو روبوتات أثناء التصفح أو الدفع.
             </p>
             <p>
-              <strong className="text-[#1D1D1F]">2. شروط الدفع الإلكتروني عبر SATIM:</strong> تتم معالجة الدفع ببطاقة CIB أو البطاقة الذهبية حصرياً عبر منصة الدفع الآمنة والمعتمدة لدى SATIM بنظام الحماية المصرفية. لا يقوم المتجر بحفظ أرقام بطاقتك أو رمزك السري.
+              <strong className="text-[#1D1D1F]">2. شروط بيع المنتجات (CGV) :</strong> جميع المنتجات المعروضة هي سلع إلكترونية مادية أصلية مسعرة بالدينار الجزائري (DZD) مع عرض رسوم التوصيل حسب الولاية قبل تأكيد الطلب.
             </p>
             <p>
-              <strong className="text-[#1D1D1F]">3. تأكيد العملية والدعم:</strong> يتم تأكيد الطلب فور مصادقة البنك على المعاملة وإصدار وصل الدفع الإلكتروني. لأي إشكال يتعلق بالدفع الإلكتروني، يمكنكم الاتصال بالرقم الأخضر لمركز SATIM: 3020.
+              <strong className="text-[#1D1D1F]">3. شروط الدفع الإلكتروني (CIB / الذهبية) :</strong> تتم معالجة الدفع بالبطاقة البنكية CIB أو البطاقة الذهبية حصرياً عبر منصة الدفع البيبنكية المؤمّنة. لا يقوم المتجر بجمع أو حفظ أرقام بطاقتك أو رمزك السري، ولا يُؤكد الطلب إلا بعد المصادقة المصرفية وإصدار وصل الدفع.
             </p>
           </>
         ) : (
           <>
             <p>
-              <strong className="text-[#1D1D1F]">1. Conditions de vente des produits :</strong> Les produits commandés sont des biens physiques électroniques facturés en Dinars Algériens (DZD), incluant les frais de livraison affichés avant validation.
+              <strong className="text-[#1D1D1F]">1. Conditions générales d’utilisation (CGU) :</strong> L’utilisateur s’engage à fournir des coordonnées exactes (nom, téléphone algérien, adresse) et à ne recourir à aucun dispositif automatisé lors de la commande. L’accès au service est réservé aux personnes majeures ou autorisées.
             </p>
             <p>
-              <strong className="text-[#1D1D1F]">2. Conditions générales du paiement en ligne :</strong> Le règlement par carte CIB ou EDAHABIA s’effectue exclusivement sur la plateforme sécurisée interbancaire SATIM. Aucune donnée bancaire confidentielle n’est collectée ni stockée par le site marchand.
+              <strong className="text-[#1D1D1F]">2. Conditions générales de vente (CGV) :</strong> Tous les articles vendus sont des biens physiques électroniques facturés en Dinars Algériens (DZD), incluant les frais de livraison affichés avant validation.
             </p>
             <p>
-              <strong className="text-[#1D1D1F]">3. Confirmation & assistance :</strong> La commande est confirmée après autorisation bancaire et génération du reçu SATIM. En cas de problème de paiement, veuillez contacter le numéro vert de la SATIM : 3020.
+              <strong className="text-[#1D1D1F]">3. Conditions générales du paiement en ligne (CIB / EDAHABIA) :</strong> Le règlement par carte CIB ou EDAHABIA s’effectue exclusivement sur la plateforme de paiement interbancaire sécurisée dédiée. Aucune donnée bancaire confidentielle n’est collectée ni stockée par le site marchand, et la commande est confirmée après autorisation bancaire.
             </p>
           </>
         )}
@@ -67,8 +71,8 @@ export function OnlinePaymentTermsBox({
         />
         <span className="leading-snug">
           {isAr
-            ? 'أقر بأنني قد قرأت وأوافق على الشروط العامة للبيع وشروط الدفع الإلكتروني عبر الإنترنت.'
-            : 'Je reconnais avoir pris connaissance et j’accepte les Conditions Générales de Vente ainsi que les Conditions Générales du Paiement en Ligne.'}
+            ? 'أقر بأنني قد قرأت وأوافق على الشروط العامة للاستخدام (CGU)، الشروط العامة للبيع (CGV) وشروط الدفع الإلكتروني.'
+            : 'Je reconnais avoir pris connaissance et j’accepte les Conditions Générales d’Utilisation (CGU), les Conditions Générales de Vente et les Conditions du Paiement en Ligne.'}
         </span>
       </label>
 

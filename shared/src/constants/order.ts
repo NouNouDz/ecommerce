@@ -49,8 +49,8 @@ export const PAYMENT_METHOD_META: Record<
     labelAr: 'الدفع عند الاستلام',
   },
   satim: {
-    labelFr: 'Carte CIB / Edahabia (SATIM)',
-    labelAr: 'بطاقة CIB / الذهبية (SATIM)',
+    labelFr: 'Carte CIB / EDAHABIA',
+    labelAr: 'بطاقة CIB / الذهبية',
   },
 };
 

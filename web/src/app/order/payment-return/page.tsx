@@ -48,8 +48,8 @@ function PaymentReturnContent() {
     if (!satimOrderId) {
       setError(
         locale === 'ar'
-          ? 'معرّف معاملة SATIM مفقود في رابط العودة.'
-          : 'Identifiant de transaction SATIM manquant dans l’URL de retour.',
+          ? 'معرّف المعاملة مفقود في رابط العودة.'
+          : 'Identifiant de transaction manquant dans l’URL de retour.',
       );
       setLoading(false);
       return;
@@ -72,7 +72,7 @@ function PaymentReturnContent() {
       })
       .catch((err: any) => {
         if (!active) return;
-        setError(err?.message || 'Impossible de vérifier le paiement SATIM.');
+        setError(err?.message || 'Impossible de vérifier le paiement.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -115,8 +115,8 @@ function PaymentReturnContent() {
         <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#0071E3] border-t-transparent" />
         <p className="text-sm font-medium text-[#6E6E73]">
           {isAr
-            ? 'جاري التحقق من حالة الدفع لدى SATIM...'
-            : 'Vérification sécurisée de votre paiement auprès de SATIM...'}
+            ? 'جاري التحقق من حالة الدفع...'
+            : 'Vérification sécurisée de votre paiement en cours...'}
         </p>
       </div>
     );
@@ -210,8 +210,8 @@ function PaymentReturnContent() {
             <CreditCard className="h-5 w-5 text-[#0071E3]" />
             <h2 className="text-base font-bold text-[#1D1D1F]">
               {isAr
-                ? 'وصل الدفع الإلكتروني (SATIM)'
-                : 'Reçu de paiement électronique (SATIM)'}
+                ? 'وصل الدفع الإلكتروني'
+                : 'Reçu de paiement électronique'}
             </h2>
           </div>
 
@@ -238,13 +238,13 @@ function PaymentReturnContent() {
         <div className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <span className="text-xs text-[#6E6E73]">
-              {isAr ? 'رسالة الاستجابة (respCode_desc)' : 'Réponse SATIM (respCode_desc)'}
+              {isAr ? 'رسالة الاستجابة (respCode_desc)' : 'Réponse de la transaction (respCode_desc)'}
             </span>
             <p className="font-semibold text-[#1D1D1F]">{respDesc}</p>
           </div>
           <div>
             <span className="text-xs text-[#6E6E73]">
-              {isAr ? 'معرّف المعاملة SATIM (orderId)' : 'Identifiant transaction SATIM (orderId)'}
+              {isAr ? 'معرّف المعاملة (orderId)' : 'Identifiant de transaction (orderId)'}
             </span>
             <p className="font-mono font-semibold text-[#1D1D1F]" dir="ltr">
               {txOrderId}

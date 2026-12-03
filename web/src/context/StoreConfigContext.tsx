@@ -26,8 +26,8 @@ const FALLBACK_CONFIG: StoreSettingsDTO = {
     cod: { enabled: true },
     satim: {
       enabled: false,
-      statusNoteFr: 'Bientôt disponible — en attente d’activation officielle auprès de SATIM.',
-      statusNoteAr: 'قريباً — في انتظار التفعيل الرسمي عبر SATIM.',
+      statusNoteFr: 'Paiement en ligne sécurisé par carte CIB et EDAHABIA.',
+      statusNoteAr: 'الدفع الإلكتروني الآمن عبر بطاقة CIB والذهبية.',
     },
   },
 };

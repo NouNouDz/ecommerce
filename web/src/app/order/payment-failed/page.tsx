@@ -62,7 +62,7 @@ function PaymentFailedContent() {
             {message ||
               (isAr
                 ? 'تم رفض أو إلغاء معاملتك. لم يتم خصم أي مبلغ.'
-                : 'Votre transaction SATIM a été refusée ou annulée.')}
+                : 'Votre transaction a été refusée ou annulée.')}
           </p>
         )}
         {orderNumber && (

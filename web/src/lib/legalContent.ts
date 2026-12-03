@@ -26,36 +26,44 @@ export const ABOUT_SECTIONS: LegalSection[] = [
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
-    headingFr: '1. Objet et champ d’application',
-    headingAr: '1. موضوع الشروط ونطاق التطبيق',
+    headingFr: '1. Conditions Générales d’Utilisation (CGU)',
+    headingAr: '1. الشروط العامة للاستخدام (CGU)',
     bodyFr:
-      'Les présentes Conditions Générales de Vente (CGV) régissent les ventes de produits physiques effectuées via notre site web et notre application Android auprès de clients résidant en Algérie.\n\n[À adapter selon vos conditions commerciales particulières.]',
+      'L’accès et l’utilisation de notre site web et de notre application mobile impliquent l’acceptation pleine et entière des présentes Conditions Générales d’Utilisation.\n\nL’utilisateur s’engage à fournir des informations exactes et à jour lors de ses commandes, à respecter la finalité d’achat légitime de biens physiques et à ne pas tenter de contourner les mécanismes de sécurité (dont le contrôle anti-robot Captcha).',
     bodyAr:
-      'تنظم شروط البيع العامة هذه عمليات شراء المنتجات المادية عبر موقعنا الإلكتروني وتطبيق أندرويد للزبائن المقيمين في الجزائر.\n\n[تُعدل هذه البنود بما يتوافق مع شروط نشاطك التجاري الفعلية.]',
+      'يخضع استخدام موقعنا الإلكتروني وتطبيق الهاتف المحمول للموافقة الكاملة على شروط الاستخدام العامة هذه.\n\nيلتزم المستخدم بتقديم معلومات دقيقة وصحيحة عند الطلب، واستخدام المنصة بغرض شراء المنتجات المادية فقط، وعدم محاولة تجاوز أنظمة الحماية والتحقق الأمني.',
   },
   {
-    headingFr: '2. Produits et prix en DZD',
-    headingAr: '2. المنتجات والأسعار بالدينار الجزائري',
+    headingFr: '2. Objet et champ d’application des ventes (CGV)',
+    headingAr: '2. موضوع شروط البيع ونطاق التطبيق (CGV)',
+    bodyFr:
+      'Les présentes Conditions Générales de Vente régissent les achats de produits physiques électroniques effectués via notre site web et notre application Android auprès de clients résidant en Algérie.\n\n[À adapter selon vos conditions commerciales particulières.]',
+    bodyAr:
+      'تنظم شروط البيع العامة هذه عمليات شراء المنتجات الإلكترونية المادية عبر موقعنا الإلكتروني وتطبيق أندرويد للزبائن المقيمين في الجزائر.\n\n[تُعدل هذه البنود بما يتوافق مع شروط نشاطك التجاري الفعلية.]',
+  },
+  {
+    headingFr: '3. Produits et prix en DZD',
+    headingAr: '3. المنتجات والأسعار بالدينار الجزائري',
     bodyFr:
       'Tous les prix sont affichés en Dinars Algériens (DZD). Les frais de livraison applicables selon la Wilaya sélectionnée sont clairement affichés avant la confirmation de la commande.',
     bodyAr:
       'تُعرض جميع الأسعار بالدينار الجزائري (DZD). تظهر رسوم التوصيل المطبقة حسب الولاية المختارة بوضوح قبل تأكيد الطلب.',
   },
   {
-    headingFr: '3. Validation des commandes et disponibilité',
-    headingAr: '3. تأكيد الطلبات والتوفر',
+    headingFr: '4. Validation des commandes et disponibilité',
+    headingAr: '4. تأكيد الطلبات والتوفر',
     bodyFr:
       'Toute commande est soumise à la vérification de la disponibilité du stock physique et à la confirmation téléphonique éventuelle par notre service client avant expédition.',
     bodyAr:
       'يخضع كل طلب للتحقق من توفر المخزون الفعلي وقد يتم التواصل هاتفياً من طرف خدمة الزبائن لتأكيد عنوان التوصيل قبل الشحن.',
   },
   {
-    headingFr: '4. Modalités et conditions générales du paiement en ligne (SATIM)',
-    headingAr: '4. وسائل وشروط الدفع الإلكتروني عبر SATIM',
+    headingFr: '5. Modalités et conditions générales du paiement en ligne',
+    headingAr: '5. وسائل وشروط الدفع الإلكتروني',
     bodyFr:
-      'Le client peut régler ses achats soit à la livraison en espèces (DZD), soit en ligne par carte interbancaire CIB ou EDAHABIA via la plateforme sécurisée SATIM.\n\nLors d’un paiement en ligne, le client est redirigé vers l’interface officielle de SATIM. Le site marchand ne stocke aucune coordonnée bancaire. La transaction n’est validée qu’après retour d’autorisation confirmée par SATIM. En cas de réclamation ou de blocage lors du paiement en ligne, le client peut contacter le numéro vert SATIM 3020.',
+      'Le client peut régler ses achats soit à la livraison en espèces (DZD), soit en ligne par carte interbancaire CIB ou EDAHABIA via la plateforme de paiement sécurisée dédiée.\n\nLors d’un paiement en ligne, le client est redirigé vers un navigateur indépendant hébergeant l’interface de paiement bancaire sécurisée. Le site marchand ne collecte ni ne stocke aucune coordonnée bancaire. La commande n’est confirmée qu’après retour d’autorisation bancaire validée et émission du reçu électronique.',
     bodyAr:
-      'يمكن للزبون الدفع إما نقداً عند الاستلام (DZD) أو إلكترونياً عبر بطاقة CIB أو الذهبية من خلال بوابة الدفع الآمنة SATIM.\n\nعند اختيار الدفع الإلكتروني، يتم تحويل الزبون إلى الصفحة الرسمية المؤمّنة لـ SATIM ولا يحتفظ المتجر بأي بيانات مصرفية. يتم تأكيد الطلب فقط بعد مصادقة البنك على العملية. في حال وجود أي إشكال أثناء الدفع الإلكتروني يرجى الاتصال بالرقم الأخضر 3020.',
+      'يمكن للزبون الدفع إما نقداً عند الاستلام (DZD) أو إلكترونياً عبر بطاقة CIB أو الذهبية من خلال منصة الدفع الإلكتروني البيبنكية المؤمّنة.\n\nعند اختيار الدفع الإلكتروني، يتم تحويل الزبون إلى متصفح مستقل لصفحة الدفع المؤمّنة ولا يحتفظ المتجر بأي بيانات مصرفية. يتم تأكيد الطلب فقط بعد مصادقة البنك على العملية وإصدار وصل الدفع الإلكتروني.',
   },
 ];
 
@@ -134,8 +142,8 @@ export const FAQ_SECTIONS: LegalSection[] = [
     headingFr: 'Quels modes de paiement acceptez-vous ?',
     headingAr: 'ما هي طرق الدفع المتاحة؟',
     bodyFr:
-      'Le paiement à la livraison en espèces (DZD) est disponible immédiatement. Le paiement par carte CIB / Edahabia via SATIM sera proposé uniquement après validation officielle.',
+      'Le paiement à la livraison en espèces (DZD) et le paiement en ligne par carte CIB / EDAHABIA sont disponibles sur la boutique.',
     bodyAr:
-      'الدفع نقداً عند الاستلام (DZD) متاح حالياً. سيتم تفعيل الدفع ببطاقة CIB / الذهبية عبر SATIM فقط بعد الحصول على الاعتماد الرسمي.',
+      'الدفع نقداً عند الاستلام (DZD) والدفع الإلكتروني ببطاقة CIB / الذهبية متاحان على المتجر.',
   },
 ];

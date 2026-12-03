@@ -66,9 +66,9 @@ export default function LegalNoticePage() {
           headingFr: 'Note de personnalisation',
           headingAr: 'ملاحظة التخصيص',
           bodyFr:
-            'Aucune information légale n’a été inventée. Avant la mise en production ou la soumission à SATIM, complétez ces champs depuis l’interface d’administration ou le fichier de configuration du backend.',
+            'Aucune information légale n’a été inventée. Avant la mise en production, complétez ces champs depuis l’interface d’administration ou le fichier de configuration du backend.',
           bodyAr:
-            'لم يتم اختلاق أي أرقام أو بيانات قانونية. قبل الإطلاق الفعلي أو التقديم لخدمة SATIM، يرجى تعبئة هذه الحقول من لوحة الإدارة أو ملف الإعدادات في الخادم.',
+            'لم يتم اختلاق أي أرقام أو بيانات قانونية. قبل الإطلاق الفعلي، يرجى تعبئة هذه الحقول من لوحة الإدارة أو ملف الإعدادات في الخادم.',
         },
       ]}
     >

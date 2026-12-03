@@ -21,7 +21,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
-import { CibEdahabiaLogos, Satim3020Logo } from '@/components/CibEdahabiaLogos';
+import { CibEdahabiaLogos } from '@/components/CibEdahabiaLogos';
 import { OnlinePaymentTermsBox } from '@/components/OnlinePaymentTermsBox';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -115,8 +115,8 @@ export default function CheckoutPage() {
 
     if (!acceptedTerms) {
       nextErrors.acceptedTerms = isAr
-        ? 'يرجى الموافقة على شروط البيع والدفع الإلكتروني.'
-        : 'Veuillez accepter les conditions générales de vente et de paiement en ligne.';
+        ? 'يرجى الموافقة على الشروط العامة للاستخدام والبيع والدفع الإلكتروني.'
+        : 'Veuillez accepter les conditions générales d’utilisation, de vente et de paiement en ligne.';
     }
 
     if (paymentMethod === 'satim' && (!captcha || captchaAnswer.trim().length < 4)) {
@@ -127,6 +127,10 @@ export default function CheckoutPage() {
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      setSubmitError(
+        Object.values(nextErrors)[0] ||
+          (isAr ? 'يرجى التحقق من الحقول المطلوبة.' : 'Veuillez vérifier les champs obligatoires.'),
+      );
       return;
     }
 
@@ -219,7 +223,6 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   type="text"
-                  required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder={t.checkout.fullNamePlaceholder}
@@ -237,7 +240,6 @@ export default function CheckoutPage() {
                 <input
                   type="tel"
                   dir="ltr"
-                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t.checkout.phonePlaceholder}
@@ -299,7 +301,6 @@ export default function CheckoutPage() {
               </label>
               <input
                 type="text"
-                required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder={t.checkout.addressPlaceholder}
@@ -507,6 +508,12 @@ export default function CheckoutPage() {
               )}
             </div>
 
+            {submitError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+                {submitError}
+              </div>
+            )}
+
             {paymentMethod === 'satim' ? (
               <button
                 type="submit"
@@ -518,8 +525,8 @@ export default function CheckoutPage() {
                   {submitting
                     ? t.checkout.placingOrder
                     : isAr
-                      ? 'الدفع عبر SATIM (CIB / الذهبية)'
-                      : 'Payer via SATIM (CIB / EDAHABIA)'}
+                      ? 'الدفع ببطاقة CIB / الذهبية'
+                      : 'Payer par carte CIB / EDAHABIA'}
                 </span>
               </button>
             ) : (
@@ -533,12 +540,12 @@ export default function CheckoutPage() {
               </button>
             )}
 
-            <div className="flex items-center gap-2.5 pt-1 text-[11px] leading-relaxed text-[#6E6E73]">
-              <Satim3020Logo compact />
+            <div className="flex items-center gap-2 pt-1 text-[11px] leading-relaxed text-[#6E6E73]">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {isAr
-                  ? 'في حالة وجود مشكلة في الدفع الإلكتروني، اتصل بالرقم الأخضر لـ SATIM: 3020.'
-                  : 'En cas de problème de paiement en ligne, veuillez contacter le numéro vert de la SATIM : 3020.'}
+                  ? 'اتصال مشفّر SSL — معالجة الدفع الإلكتروني عبر البوابة الآمنة لبطاقات CIB / الذهبية.'
+                  : 'Connexion chiffrée SSL — paiement traité sur l’interface sécurisée CIB / EDAHABIA.'}
               </span>
             </div>
           </div>
