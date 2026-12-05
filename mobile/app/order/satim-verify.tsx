@@ -17,11 +17,28 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useMobileCart } from '../../src/context/CartContext';
 import { useMobileLanguage } from '../../src/context/LanguageContext';
+import { useAndroidKeyboardPadding } from '../../src/hooks/useAndroidKeyboardPadding';
 import { mobileApiClient } from '../../src/lib/api';
 import { notifyOrderConfirmed } from '../../src/lib/notifications';
+
+const WEBVIEW_FOCUS_SCROLL_JS = `
+  (function() {
+    if (window.__gsfFocusScrollAttached) return;
+    window.__gsfFocusScrollAttached = true;
+    document.addEventListener('focusin', function(e) {
+      var el = e.target;
+      if (!el || !el.scrollIntoView) return;
+      setTimeout(function() {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      }, 260);
+    }, true);
+  })();
+  true;
+`;
 
 function formatAlgeriaDateTime(isoOrDate: string | Date): string {
   const date = new Date(isoOrDate);
@@ -58,10 +75,11 @@ function extractQueryParam(url: string, key: string): string | undefined {
 function isPaymentCallbackUrl(url: string): boolean {
   if (!url) return false;
   const lower = url.toLowerCase();
+  if (lower.startsWith('gsfsimou://')) return true;
+  const pathOnly = lower.split('#')[0].split('?')[0];
   return (
-    lower.includes('/order/payment-return') ||
-    lower.includes('/order/payment-failed') ||
-    lower.startsWith('gsfsimou://')
+    pathOnly.endsWith('/order/payment-return') ||
+    pathOnly.endsWith('/order/payment-failed')
   );
 }
 
@@ -73,10 +91,13 @@ export default function MobileSatimVerifyScreen() {
   const router = useRouter();
   const { locale, isRTL } = useMobileLanguage();
   const { clearCart } = useMobileCart();
+  const insets = useSafeAreaInsets();
+  const { keyboardPadding, onContainerLayout } = useAndroidKeyboardPadding();
 
   const currentOrderId = Array.isArray(orderId) ? orderId[0] : orderId;
   const initialPaymentUrl = Array.isArray(paymentUrl) ? paymentUrl[0] : paymentUrl;
 
+  const [activePaymentUrl, setActivePaymentUrl] = useState(initialPaymentUrl || '');
   const [showWebView, setShowWebView] = useState(Boolean(initialPaymentUrl));
   const [webLoading, setWebLoading] = useState(true);
   const [webError, setWebError] = useState('');
@@ -91,9 +112,12 @@ export default function MobileSatimVerifyScreen() {
   const [emailMsg, setEmailMsg] = useState('');
 
   const webViewRef = useRef<WebView<{}>>(null);
+  const lastTxKeyRef = useRef('');
   const callbackHandledRef = useRef(false);
   const checkingRef = useRef(false);
   const paidRef = useRef(false);
+  const clearCartRef = useRef(clearCart);
+  clearCartRef.current = clearCart;
   const isAr = locale === 'ar';
 
   const verifyNow = useCallback(
@@ -108,7 +132,7 @@ export default function MobileSatimVerifyScreen() {
         setVerifiedAttempted(true);
         if (res.paid) {
           paidRef.current = true;
-          clearCart();
+          clearCartRef.current();
           setPaidOrder(res.order);
           setStatusMessage(res.satimMessage);
           await notifyOrderConfirmed(res.order.orderNumber, isAr);
@@ -126,14 +150,18 @@ export default function MobileSatimVerifyScreen() {
         setChecking(false);
       }
     },
-    [currentOrderId, locale, isAr, clearCart],
+    [currentOrderId, locale, isAr],
   );
+
+  const verifyNowRef = useRef(verifyNow);
+  verifyNowRef.current = verifyNow;
 
   const handleWebViewCallback = useCallback(
     (url: string) => {
       if (callbackHandledRef.current) return;
       callbackHandledRef.current = true;
       setShowWebView(false);
+      setActivePaymentUrl('');
 
       const lower = url.toLowerCase();
       if (lower.startsWith('gsfsimou://checkout')) {
@@ -145,19 +173,24 @@ export default function MobileSatimVerifyScreen() {
         extractQueryParam(url, 'orderId') ||
         extractQueryParam(url, 'mdOrder') ||
         currentOrderId;
-      verifyNow(callbackOrderId);
+      verifyNowRef.current(callbackOrderId);
     },
-    [currentOrderId, router, verifyNow],
+    [currentOrderId, router],
   );
 
   const handleCloseWebView = useCallback(() => {
     if (callbackHandledRef.current) return;
     callbackHandledRef.current = true;
     setShowWebView(false);
-    verifyNow(currentOrderId);
-  }, [currentOrderId, verifyNow]);
+    setActivePaymentUrl('');
+    verifyNowRef.current(currentOrderId);
+  }, [currentOrderId]);
 
   useEffect(() => {
+    const txKey = `${currentOrderId || ''}::${initialPaymentUrl || ''}`;
+    if (!txKey || lastTxKeyRef.current === txKey) return;
+    lastTxKeyRef.current = txKey;
+
     callbackHandledRef.current = false;
     paidRef.current = false;
     setPaidOrder(null);
@@ -166,24 +199,26 @@ export default function MobileSatimVerifyScreen() {
     setWebError('');
 
     if (initialPaymentUrl) {
+      setActivePaymentUrl(initialPaymentUrl);
       setShowWebView(true);
       setWebLoading(true);
     } else {
+      setActivePaymentUrl('');
       setShowWebView(false);
       if (currentOrderId) {
-        verifyNow(currentOrderId);
+        verifyNowRef.current(currentOrderId);
       }
     }
-  }, [currentOrderId, initialPaymentUrl, verifyNow]);
+  }, [currentOrderId, initialPaymentUrl]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && !showWebView && !paidRef.current && currentOrderId) {
-        verifyNow(currentOrderId);
+        verifyNowRef.current(currentOrderId);
       }
     });
     return () => sub.remove();
-  }, [currentOrderId, showWebView, verifyNow]);
+  }, [currentOrderId, showWebView]);
 
   useEffect(() => {
     if (!showWebView) return;
@@ -224,9 +259,20 @@ export default function MobileSatimVerifyScreen() {
     }
   };
 
-  if (showWebView && initialPaymentUrl) {
+  if (showWebView && activePaymentUrl) {
     return (
-      <View style={styles.webContainer}>
+      <View
+        style={[
+          styles.webContainer,
+          {
+            paddingBottom:
+              Platform.OS === 'android'
+                ? Math.max(keyboardPadding, insets.bottom)
+                : insets.bottom,
+          },
+        ]}
+        onLayout={onContainerLayout}
+      >
         <Stack.Screen
           options={{
             title: isAr ? 'الدفع CIB / الذهبية' : 'Paiement CIB / EDAHABIA',
@@ -270,7 +316,7 @@ export default function MobileSatimVerifyScreen() {
         ) : (
           <WebView<{}>
             ref={webViewRef}
-            source={{ uri: initialPaymentUrl }}
+            source={{ uri: activePaymentUrl }}
             style={{ flex: 1 }}
             javaScriptEnabled
             domStorageEnabled
@@ -279,6 +325,7 @@ export default function MobileSatimVerifyScreen() {
             setSupportMultipleWindows={false}
             mixedContentMode="compatibility"
             allowsBackForwardNavigationGestures
+            injectedJavaScript={WEBVIEW_FOCUS_SCROLL_JS}
             originWhitelist={['https://*', 'http://*', 'gsfsimou://*']}
             onLoadStart={(e) => {
               setWebLoading(true);
@@ -286,7 +333,10 @@ export default function MobileSatimVerifyScreen() {
                 handleWebViewCallback(e.nativeEvent.url);
               }
             }}
-            onLoadEnd={() => setWebLoading(false)}
+            onLoadEnd={() => {
+              setWebLoading(false);
+              webViewRef.current?.injectJavaScript(WEBVIEW_FOCUS_SCROLL_JS);
+            }}
             onError={(e) => {
               setWebLoading(false);
               setWebError(
@@ -317,7 +367,8 @@ export default function MobileSatimVerifyScreen() {
                   if (callbackHandledRef.current) return;
                   callbackHandledRef.current = true;
                   setShowWebView(false);
-                  verifyNow(payload.orderId || currentOrderId);
+                  setActivePaymentUrl('');
+                  verifyNowRef.current(payload.orderId || currentOrderId);
                 }
               } catch {
                 // Ignore unrelated postMessages from bank/ACS pages
@@ -335,10 +386,21 @@ export default function MobileSatimVerifyScreen() {
     const respDesc =
       receipt?.respCodeDesc || receipt?.actionCodeDescription || statusMessage;
     return (
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#FFFFFF',
+          paddingBottom:
+            Platform.OS === 'android'
+              ? Math.max(keyboardPadding, insets.bottom)
+              : 0,
+        }}
+        onLayout={onContainerLayout}
       >
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
         <ScrollView
           contentContainerStyle={styles.paidScroll}
           keyboardShouldPersistTaps="handled"
@@ -425,7 +487,8 @@ export default function MobileSatimVerifyScreen() {
             </Text>
           </Pressable>
         </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
     );
   }
 

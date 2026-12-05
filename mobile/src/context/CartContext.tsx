@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CartItemInput, ProductDTO } from '@store/shared';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface MobileCartItem {
   productId: string;
@@ -51,7 +51,7 @@ export function MobileCartProvider({ children }: { children: React.ReactNode }) 
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items)).catch(() => {});
   }, [items, hydrated]);
 
-  const addItem = (product: ProductDTO, quantity = 1, variantName?: string) => {
+  const addItem = useCallback((product: ProductDTO, quantity = 1, variantName?: string) => {
     const matchedVariant =
       product.variants.length > 0
         ? product.variants.find((v) => v.name === variantName) || product.variants[0]
@@ -94,60 +94,65 @@ export function MobileCartProvider({ children }: { children: React.ReactNode }) 
         },
       ];
     });
-  };
+  }, []);
 
-  const updateQuantity = (productId: string, variantName: string | undefined, quantity: number) => {
-    setItems((prev) => {
-      if (quantity <= 0) {
-        return prev.filter(
-          (i) => !(i.productId === productId && (i.variantName || '') === (variantName || '')),
-        );
-      }
-      return prev.map((item) => {
-        if (item.productId === productId && (item.variantName || '') === (variantName || '')) {
-          return { ...item, quantity: Math.min(Math.max(1, quantity), Math.max(1, item.maxStock)) };
+  const updateQuantity = useCallback(
+    (productId: string, variantName: string | undefined, quantity: number) => {
+      setItems((prev) => {
+        if (quantity <= 0) {
+          return prev.filter(
+            (i) => !(i.productId === productId && (i.variantName || '') === (variantName || '')),
+          );
         }
-        return item;
+        return prev.map((item) => {
+          if (item.productId === productId && (item.variantName || '') === (variantName || '')) {
+            return { ...item, quantity: Math.min(Math.max(1, quantity), Math.max(1, item.maxStock)) };
+          }
+          return item;
+        });
       });
-    });
-  };
+    },
+    [],
+  );
 
-  const removeItem = (productId: string, variantName: string | undefined) => {
+  const removeItem = useCallback((productId: string, variantName: string | undefined) => {
     setItems((prev) =>
       prev.filter(
         (i) => !(i.productId === productId && (i.variantName || '') === (variantName || '')),
       ),
     );
-  };
+  }, []);
 
-  const clearCart = () => setItems([]);
+  const clearCart = useCallback(() => setItems([]), []);
 
-  const toCartInputs = (): CartItemInput[] =>
-    items.map((i) => ({
-      productId: i.productId,
-      variantName: i.variantName,
-      quantity: i.quantity,
-    }));
+  const toCartInputs = useCallback(
+    (): CartItemInput[] =>
+      items.map((i) => ({
+        productId: i.productId,
+        variantName: i.variantName,
+        quantity: i.quantity,
+      })),
+    [items],
+  );
 
   const totalQuantity = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotalDzd = items.reduce((sum, i) => sum + i.priceDzd * i.quantity, 0);
 
-  return (
-    <CartContext.Provider
-      value={{
-        items,
-        totalQuantity,
-        subtotalDzd,
-        addItem,
-        updateQuantity,
-        removeItem,
-        clearCart,
-        toCartInputs,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
+  const value = useMemo(
+    () => ({
+      items,
+      totalQuantity,
+      subtotalDzd,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      toCartInputs,
+    }),
+    [items, totalQuantity, subtotalDzd, addItem, updateQuantity, removeItem, clearCart, toCartInputs],
   );
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useMobileCart() {

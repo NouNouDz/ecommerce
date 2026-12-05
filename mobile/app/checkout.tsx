@@ -26,8 +26,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileCart } from '../src/context/CartContext';
 import { useMobileLanguage } from '../src/context/LanguageContext';
+import { useAndroidKeyboardPadding } from '../src/hooks/useAndroidKeyboardPadding';
 import { mobileApiClient } from '../src/lib/api';
 import { notifyOrderConfirmed } from '../src/lib/notifications';
 
@@ -37,7 +39,8 @@ export default function MobileCheckoutScreen() {
   const { items, subtotalDzd, clearCart, toCartInputs } = useMobileCart();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const insets = useSafeAreaInsets();
+  const { keyboardPadding, onContainerLayout } = useAndroidKeyboardPadding();
 
   const [wilayas, setWilayas] = useState<DeliveryWilayaDTO[]>([]);
   const [storeConfig, setStoreConfig] = useState<StoreSettingsDTO | null>(null);
@@ -91,19 +94,6 @@ export default function MobileCheckoutScreen() {
   useEffect(() => {
     loadBootstrapData();
   }, [loadBootstrapData]);
-
-  useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      setKeyboardHeight(e.endCoordinates?.height || 260);
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const selectedWilaya = wilayas.find((w) => w.wilayaCode === wilayaCode);
   const communes = selectedWilaya?.communes || [];
@@ -226,21 +216,29 @@ export default function MobileCheckoutScreen() {
   });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'android' ? 88 : 64}
+    <View
+      style={[
+        styles.container,
+        {
+          paddingBottom:
+            Platform.OS === 'android'
+              ? Math.max(keyboardPadding, insets.bottom)
+              : 0,
+        },
+      ]}
+      onLayout={onContainerLayout}
     >
-      <Stack.Screen options={{ title: t.checkout.title }} />
-      <ScrollView
-        ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: Math.max(48, keyboardHeight + 48) },
-        ]}
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
       >
+        <Stack.Screen options={{ title: t.checkout.title }} />
+        <ScrollView
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scroll}
+        >
         {errorText ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{errorText}</Text>
@@ -464,9 +462,6 @@ export default function MobileCheckoutScreen() {
             <TextInput
               value={captchaAnswer}
               onChangeText={(txt) => setCaptchaAnswer(txt.toUpperCase())}
-              onFocus={() => {
-                setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180);
-              }}
               placeholder={isAr ? 'الرمز' : 'Code'}
               autoCapitalize="characters"
               autoCorrect={false}
@@ -632,7 +627,8 @@ export default function MobileCheckoutScreen() {
           )}
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
