@@ -69,6 +69,25 @@ function PaymentReturnContent() {
         if (res.paid) {
           clearCart();
         }
+        if (res.order.source === 'mobile' && typeof window !== 'undefined') {
+          const txId =
+            res.order.satimReceipt?.orderId || res.order.satimOrderId || satimOrderId;
+          const rnWebView = (
+            window as unknown as {
+              ReactNativeWebView?: { postMessage: (msg: string) => void };
+            }
+          ).ReactNativeWebView;
+          if (rnWebView) {
+            rnWebView.postMessage(
+              JSON.stringify({ type: 'SATIM_CALLBACK', paid: res.paid, orderId: txId }),
+            );
+          } else {
+            const appUrl = txId
+              ? `gsfsimou://order/satim-verify?orderId=${encodeURIComponent(txId)}`
+              : 'gsfsimou://checkout';
+            window.location.href = appUrl;
+          }
+        }
       })
       .catch((err: any) => {
         if (!active) return;
@@ -123,6 +142,7 @@ function PaymentReturnContent() {
   }
 
   if (error || !order || !paid) {
+    const isMobileOrder = order?.source === 'mobile';
     return (
       <div className="mx-auto max-w-xl px-4 py-16 space-y-6">
         <div className="rounded-3xl border border-red-200 bg-red-50/70 p-8 text-center space-y-4">
@@ -139,35 +159,40 @@ function PaymentReturnContent() {
                 ? 'تم رفض المعاملة أو إلغاؤها من بوابة الدفع.'
                 : 'Votre transaction a été refusée.')}
           </p>
-          {order && (
-            <p className="text-xs text-[#6E6E73]">
-              {t.order.orderNumber} :{' '}
-              <span className="font-mono font-semibold">{order.orderNumber}</span>
-            </p>
-          )}
 
           <div className="flex items-center justify-center gap-3 rounded-2xl border border-red-200 bg-white px-4 py-3 text-xs font-semibold text-[#1D1D1F]">
             <Satim3020Logo compact />
             <span>
               {isAr
-                ? 'في حالة وجود مشكلة في الدفع، يرجى الاتصال بالرقم الأخضر لـ SATIM : 3020'
-                : 'En cas de problème de paiement, veuillez contacter le numéro vert de la SATIM : 3020'}
+                ? 'في حالة وجود مشكلة في الدفع، يرجى الاتصال بالرقم الأخضر : 3020'
+                : 'En cas de problème de paiement, veuillez contacter le numéro vert : 3020'}
             </span>
           </div>
 
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link
-              href="/checkout"
-              className="rounded-full bg-[#1D1D1F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-black"
-            >
-              {isAr ? 'إعادة المحاولة' : 'Retour au paiement'}
-            </Link>
-            <Link
-              href="/cart"
-              className="rounded-full border border-[#E5E5E7] bg-white px-6 py-2.5 text-sm font-semibold text-[#1D1D1F]"
-            >
-              {t.nav.cart}
-            </Link>
+            {isMobileOrder ? (
+              <a
+                href="gsfsimou://checkout"
+                className="rounded-full bg-[#1D1D1F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-black"
+              >
+                {isAr ? 'العودة إلى الدفع في التطبيق' : 'Retour au checkout (Application)'}
+              </a>
+            ) : (
+              <>
+                <Link
+                  href="/checkout"
+                  className="rounded-full bg-[#1D1D1F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-black"
+                >
+                  {isAr ? 'إعادة المحاولة' : 'Retour au paiement'}
+                </Link>
+                <Link
+                  href="/cart"
+                  className="rounded-full border border-[#E5E5E7] bg-white px-6 py-2.5 text-sm font-semibold text-[#1D1D1F]"
+                >
+                  {t.nav.cart}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -175,8 +200,10 @@ function PaymentReturnContent() {
   }
 
   const statusMeta = ORDER_STATUS_META[order.orderStatus];
+  const isMobileOrder = order.source === 'mobile';
   const receipt = order.satimReceipt;
   const txOrderId = receipt?.orderId || order.satimOrderId || satimOrderId;
+  const appVerifyUrl = `gsfsimou://order/satim-verify?orderId=${encodeURIComponent(txOrderId)}`;
   const respDesc =
     receipt?.respCodeDesc || receipt?.actionCodeDescription || satimMessage;
 
@@ -270,10 +297,17 @@ function PaymentReturnContent() {
             <span className="text-xs text-[#6E6E73]">
               {isAr ? 'تاريخ وتوقيت المعاملة' : 'Date et heure de la transaction'}
             </span>
-            <p className="font-medium text-[#1D1D1F]">
-              {new Date(receipt?.verifiedAt || order.updatedAt).toLocaleString(
-                isAr ? 'ar-DZ' : 'fr-DZ',
-              )}
+            <p className="font-medium text-[#1D1D1F]" dir="ltr">
+              {new Intl.DateTimeFormat('fr-FR', {
+                timeZone: 'Africa/Algiers',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+              }).format(new Date(receipt?.verifiedAt || order.updatedAt))}
             </p>
           </div>
           <div>
@@ -285,16 +319,6 @@ function PaymentReturnContent() {
               <CibEdahabiaLogos compact />
             </div>
           </div>
-          {receipt?.pan && (
-            <div>
-              <span className="text-xs text-[#6E6E73]">
-                {isAr ? 'رقم البطاقة' : 'Carte utilisée'}
-              </span>
-              <p className="font-mono font-medium text-[#1D1D1F]" dir="ltr">
-                {receipt.pan}
-              </p>
-            </div>
-          )}
           <div>
             <span className="text-xs text-[#6E6E73]">
               {isAr ? 'مبلغ الدفع' : 'Montant du paiement'}
@@ -353,13 +377,13 @@ function PaymentReturnContent() {
           )}
         </form>
 
-        {/* SATIM 3020 Helpline */}
+        {/* 3020 Helpline */}
         <div className="flex items-center gap-3 rounded-xl bg-[#F5F5F7] p-3.5 text-xs font-semibold text-[#1D1D1F]">
           <Satim3020Logo compact />
           <p>
             {isAr
-              ? 'في حالة وجود مشكلة في الدفع، يرجى الاتصال بالرقم الأخضر لـ SATIM : 3020'
-              : 'En cas de problème de paiement, veuillez contacter le numéro vert de la SATIM : 3020'}
+              ? 'في حالة وجود مشكلة في الدفع، يرجى الاتصال بالرقم الأخضر : 3020'
+              : 'En cas de problème de paiement, veuillez contacter le numéro vert : 3020'}
           </p>
         </div>
       </div>
@@ -419,12 +443,21 @@ function PaymentReturnContent() {
             </span>
           </div>
         </div>
-        <Link
-          href="/"
-          className="rounded-full bg-[#1D1D1F] px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
-        >
-          {t.order.backHome}
-        </Link>
+        {isMobileOrder ? (
+          <a
+            href={appVerifyUrl}
+            className="rounded-full bg-[#1D1D1F] px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
+          >
+            {isAr ? 'العودة إلى التطبيق' : 'Ouvrir dans l’application'}
+          </a>
+        ) : (
+          <Link
+            href="/"
+            className="rounded-full bg-[#1D1D1F] px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
+          >
+            {t.order.backHome}
+          </Link>
+        )}
       </div>
     </div>
   );

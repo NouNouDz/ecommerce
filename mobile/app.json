@@ -21,6 +21,7 @@
     },
     "android": {
       "package": "dz.gsfsimou.store",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",

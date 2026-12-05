@@ -10,12 +10,15 @@ import {
   type StoreSettingsDTO,
 } from '@store/shared';
 import { Stack, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Image,
-  Linking,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +35,9 @@ export default function MobileCheckoutScreen() {
   const router = useRouter();
   const { locale, isRTL, t } = useMobileLanguage();
   const { items, subtotalDzd, clearCart, toCartInputs } = useMobileCart();
+
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const [wilayas, setWilayas] = useState<DeliveryWilayaDTO[]>([]);
   const [storeConfig, setStoreConfig] = useState<StoreSettingsDTO | null>(null);
@@ -52,6 +58,7 @@ export default function MobileCheckoutScreen() {
 
   const [pickerType, setPickerType] = useState<'wilaya' | 'commune' | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+  const [termsModalVisible, setTermsModalVisible] = useState(false);
 
   const loadCaptcha = useCallback(() => {
     mobileApiClient
@@ -63,7 +70,7 @@ export default function MobileCheckoutScreen() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const loadBootstrapData = useCallback(() => {
     loadCaptcha();
     Promise.all([
       mobileApiClient.getDeliveryWilayas(),
@@ -75,11 +82,28 @@ export default function MobileCheckoutScreen() {
         const def = wData.find((w) => w.wilayaCode === '16') || wData[0];
         if (def) {
           setWilayaCode(def.wilayaCode);
-          setCommune(def.communes[0]?.nameFr || '');
+          setCommune((prev) => prev || def.communes[0]?.nameFr || '');
         }
       })
       .catch(() => {});
   }, [loadCaptcha]);
+
+  useEffect(() => {
+    loadBootstrapData();
+  }, [loadBootstrapData]);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 260);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const selectedWilaya = wilayas.find((w) => w.wilayaCode === wilayaCode);
   const communes = selectedWilaya?.communes || [];
@@ -88,8 +112,15 @@ export default function MobileCheckoutScreen() {
   const satimEnabled = storeConfig?.paymentMethods.satim.enabled ?? false;
   const isAr = locale === 'ar';
 
+  const showValidationError = (msg: string) => {
+    setErrorText(msg);
+    Alert.alert(isAr ? 'تنبيه' : 'Information requise', msg);
+  };
+
   const handleConfirm = async () => {
+    Keyboard.dismiss();
     setErrorText('');
+
     const issues = validateCheckoutFields({
       customerName,
       phone,
@@ -102,24 +133,24 @@ export default function MobileCheckoutScreen() {
 
     if (issues.length > 0) {
       const firstCode = issues[0].code as keyof typeof t.checkout.errors;
-      setErrorText(t.checkout.errors[firstCode] || 'Validation error');
+      showValidationError(t.checkout.errors[firstCode] || 'Validation error');
       return;
     }
 
     if (!acceptedTerms) {
-      setErrorText(
+      showValidationError(
         isAr
-          ? 'يرجى الموافقة على شروط البيع والدفع الإلكتروني.'
-          : 'Veuillez accepter les conditions générales de vente et de paiement en ligne.',
+          ? 'يرجى الموافقة على الشروط العامة للاستخدام والبيع والدفع الإلكتروني.'
+          : 'Veuillez accepter les conditions générales d’utilisation, de vente et de paiement en ligne.',
       );
       return;
     }
 
     if (paymentMethod === 'satim' && (!captcha || captchaAnswer.trim().length < 4)) {
-      setErrorText(
+      showValidationError(
         isAr
-          ? 'يرجى إدخال رمز التحقق Captcha.'
-          : 'Veuillez saisir le code anti-robot Captcha.',
+          ? 'يرجى إدخال رمز التحقق الظاهر في الصورة.'
+          : 'Veuillez saisir le code de sécurité anti-robot.',
       );
       return;
     }
@@ -135,6 +166,7 @@ export default function MobileCheckoutScreen() {
         deliveryInstructions: instructions.trim() || undefined,
         paymentMethod,
         locale,
+        source: 'mobile',
         acceptedTerms,
         captchaToken: captcha?.token,
         captchaAnswer: captchaAnswer.trim(),
@@ -142,13 +174,12 @@ export default function MobileCheckoutScreen() {
       });
 
       if (res.redirectUrl && res.order.satimOrderId) {
-        // Open SATIM in independent external browser (never WebView)
-        await Linking.openURL(res.redirectUrl);
+        // Open CIB / EDAHABIA payment page inside the in-app WebView (no external browser)
         router.replace({
           pathname: '/order/satim-verify',
           params: {
             orderId: res.order.satimOrderId,
-            orderNumber: res.order.orderNumber,
+            paymentUrl: res.redirectUrl,
           },
         });
         return;
@@ -166,8 +197,13 @@ export default function MobileCheckoutScreen() {
       });
     } catch (err) {
       if (paymentMethod === 'satim') loadCaptcha();
-      if (err instanceof ApiError) setErrorText(err.message);
-      else setErrorText('Unable to complete order.');
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : isAr
+            ? 'تعذر الاتصال بالخادم. يرجى المحاولة مجدداً.'
+            : 'Impossible de finaliser la commande. Vérifiez votre connexion et réessayez.';
+      showValidationError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -190,9 +226,21 @@ export default function MobileCheckoutScreen() {
   });
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'android' ? 88 : 64}
+    >
       <Stack.Screen options={{ title: t.checkout.title }} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(48, keyboardHeight + 48) },
+        ]}
+      >
         {errorText ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{errorText}</Text>
@@ -224,6 +272,7 @@ export default function MobileCheckoutScreen() {
           <Text style={[styles.label, isRTL && styles.rtlText]}>{t.checkout.wilaya}</Text>
           <Pressable
             onPress={() => {
+              if (wilayas.length === 0) loadBootstrapData();
               setPickerSearch('');
               setPickerType('wilaya');
             }}
@@ -319,11 +368,11 @@ export default function MobileCheckoutScreen() {
               <Text style={styles.paySub}>
                 {satimEnabled
                   ? isAr
-                    ? storeConfig?.paymentMethods.satim.statusNoteAr || 'بطاقة CIB / الذهبية'
-                    : storeConfig?.paymentMethods.satim.statusNoteFr || 'Carte CIB / Edahabia'
+                    ? 'الدفع الإلكتروني الآمن عبر بطاقة CIB والذهبية.'
+                    : 'Paiement en ligne sécurisé par carte CIB et EDAHABIA.'
                   : isAr
-                    ? 'قريباً — بانتظار اعتماد SATIM'
-                    : 'Bientôt disponible (en attente d’approbation SATIM)'}
+                    ? 'قريباً — الدفع الإلكتروني عبر بطاقة CIB والذهبية'
+                    : 'Bientôt disponible — paiement en ligne par carte CIB et EDAHABIA'}
               </Text>
             </View>
             <View style={styles.logoPill}>
@@ -356,18 +405,27 @@ export default function MobileCheckoutScreen() {
           </View>
         </View>
 
-        {/* Sales & Online Payment Terms */}
+        {/* Explicit CGU + CGV + Online Payment Conditions */}
         <View style={styles.termsBox}>
-          <Text style={[styles.termsTitle, isRTL && styles.rtlText]}>
-            {isAr
-              ? 'الشروط العامة للبيع والدفع الإلكتروني (CIB / الذهبية)'
-              : 'Conditions générales de vente et de paiement en ligne'}
-          </Text>
+          <View style={[styles.termsHeaderRow, isRTL && styles.rowReverse]}>
+            <Text style={[styles.termsTitle, isRTL && styles.rtlText]}>
+              {isAr
+                ? 'الشروط العامة للاستخدام والبيع والدفع الإلكتروني'
+                : 'Conditions générales d’utilisation, de vente et de paiement en ligne'}
+            </Text>
+            <Pressable onPress={() => setTermsModalVisible(true)}>
+              <Text style={styles.readTermsLink}>
+                {isAr ? 'اقرأ الكل' : 'Lire CGU / CGV'}
+              </Text>
+            </Pressable>
+          </View>
+
           <Text style={[styles.termsBody, isRTL && styles.rtlText]}>
             {isAr
-              ? 'المنتجات المعروضة سلع مادية مسعرة بالدينار الجزائري. يتم الدفع ببطاقة CIB أو الذهبية حصرياً عبر منصة SATIM الآمنة دون حفظ أي بيانات مصرفية. للاستفسار حول الدفع: الرقم الأخضر 3020.'
-              : 'Les produits vendus sont des biens physiques facturés en DZD. Le paiement par carte CIB / EDAHABIA s’effectue sur la plateforme sécurisée SATIM. En cas de problème : N° vert SATIM 3020.'}
+              ? '1. شروط الاستخدام (CGU): يلتزم المستخدم بتقديم معلومات صحيحة وعدم استخدام روبوتات آلية.\n2. شروط البيع (CGV): المنتجات مادية مسعرة بالدينار الجزائري شاملة التوصيل.\n3. الدفع الإلكتروني (CIB / الذهبية): يتم عبر منصة الدفع البيبنكية المؤمّنة دون حفظ بيانات بطاقتك.'
+              : '1. Conditions d’utilisation (CGU) : L’utilisateur garantit l’exactitude de ses données et s’interdit tout usage automatisé.\n2. Conditions de vente (CGV) : Vente de produits physiques en DZD.\n3. Paiement en ligne (CIB / EDAHABIA) : Traité sur la plateforme interbancaire sécurisée ; aucune donnée bancaire n’est stockée.'}
           </Text>
+
           <Pressable
             onPress={() => setAcceptedTerms((v) => !v)}
             style={[styles.checkRow, isRTL && styles.rowReverse]}
@@ -379,13 +437,13 @@ export default function MobileCheckoutScreen() {
             />
             <Text style={[styles.checkLabel, isRTL && styles.rtlText]}>
               {isAr
-                ? 'أقر بقراءة والموافقة على شروط البيع وشروط الدفع الإلكتروني.'
-                : 'J’ai lu et j’accepte les conditions de vente et de paiement en ligne.'}
+                ? 'أقر بقراءة والموافقة على الشروط العامة للاستخدام (CGU)، الشروط العامة للبيع وشروط الدفع الإلكتروني.'
+                : 'J’ai lu et j’accepte les Conditions Générales d’Utilisation (CGU), les Conditions Générales de Vente et les Conditions du Paiement en Ligne.'}
             </Text>
           </Pressable>
         </View>
 
-        {/* Captcha */}
+        {/* Captcha (with keyboard auto-scroll on focus) */}
         <View style={styles.captchaBox}>
           <View style={[styles.captchaHead, isRTL && styles.rowReverse]}>
             <Text style={styles.label}>
@@ -398,16 +456,31 @@ export default function MobileCheckoutScreen() {
           <View style={[styles.captchaRow, isRTL && styles.rowReverse]}>
             {captcha?.imageDataUri ? (
               <Image source={{ uri: captcha.imageDataUri }} style={styles.captchaImg} resizeMode="contain" />
-            ) : null}
+            ) : (
+              <Pressable onPress={loadCaptcha} style={styles.captchaPlaceholder}>
+                <Text style={styles.refreshLink}>{isAr ? 'تحميل الرمز' : 'Charger Captcha'}</Text>
+              </Pressable>
+            )}
             <TextInput
               value={captchaAnswer}
               onChangeText={(txt) => setCaptchaAnswer(txt.toUpperCase())}
+              onFocus={() => {
+                setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180);
+              }}
               placeholder={isAr ? 'الرمز' : 'Code'}
               autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="done"
               style={styles.captchaInput}
             />
           </View>
         </View>
+
+        {errorText ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{errorText}</Text>
+          </View>
+        ) : null}
 
         {paymentMethod === 'satim' ? (
           <Pressable
@@ -426,8 +499,8 @@ export default function MobileCheckoutScreen() {
               {submitting
                 ? t.checkout.submitting
                 : isAr
-                  ? 'الدفع عبر SATIM'
-                  : 'Payer via SATIM'}
+                  ? 'الدفع ببطاقة CIB / الذهبية'
+                  : 'Payer par carte CIB / EDAHABIA'}
             </Text>
           </Pressable>
         ) : (
@@ -442,6 +515,64 @@ export default function MobileCheckoutScreen() {
           </Pressable>
         )}
       </ScrollView>
+
+      {/* Full CGU / CGV Modal */}
+      <Modal
+        visible={termsModalVisible}
+        animationType="slide"
+        onRequestClose={() => setTermsModalVisible(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>
+              {isAr ? 'الشروط العامة (CGU / CGV)' : 'Conditions Générales (CGU / CGV)'}
+            </Text>
+            <Pressable onPress={() => setTermsModalVisible(false)}>
+              <Ionicons name="close" size={24} color="#1D1D1F" />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.termsModalScroll}>
+            <Text style={[styles.termsModalHeading, isRTL && styles.rtlText]}>
+              {isAr ? '1. الشروط العامة للاستخدام (CGU)' : '1. Conditions Générales d’Utilisation (CGU)'}
+            </Text>
+            <Text style={[styles.termsModalBody, isRTL && styles.rtlText]}>
+              {isAr
+                ? 'يخضع استخدام التطبيق والموقع الإلكتروني للموافقة الكاملة على هذه الشروط. يلتزم المستخدم بتقديم معلومات حقيقية وصحيحة (الاسم، الهاتف الجزائري، الولاية، البلدية والعنوان) واستخدام التطبيق لشراء منتجات إلكترونية مادية مشروعة دون استعمال أي وسائل آلية.'
+                : 'L’accès et l’utilisation de l’application mobile et du site web impliquent l’acceptation des présentes Conditions Générales d’Utilisation. L’utilisateur s’engage à fournir des informations exactes (nom, téléphone algérien, Wilaya, commune, adresse) et à ne recourir à aucun robot ou outil automatisé lors de la commande.'}
+            </Text>
+
+            <Text style={[styles.termsModalHeading, isRTL && styles.rtlText]}>
+              {isAr ? '2. الشروط العامة للبيع (CGV)' : '2. Conditions Générales de Vente (CGV)'}
+            </Text>
+            <Text style={[styles.termsModalBody, isRTL && styles.rtlText]}>
+              {isAr
+                ? 'جميع المنتجات المعروضة هي سلع مادية مسعرة بالدينار الجزائري (DZD). تظهر رسوم التوصيل حسب الولاية بوضوح قبل تأكيد الطلب، ويتم التحقق من توفر المخزون قبل الشحن.'
+                : 'Les articles proposés sont exclusivement des biens physiques électroniques facturés en Dinars Algériens (DZD). Les frais de livraison selon la Wilaya sont affichés avant validation, et la commande reste soumise à la disponibilité du stock.'}
+            </Text>
+
+            <Text style={[styles.termsModalHeading, isRTL && styles.rtlText]}>
+              {isAr ? '3. شروط الدفع الإلكتروني (CIB / الذهبية)' : '3. Conditions du Paiement en Ligne (CIB / EDAHABIA)'}
+            </Text>
+            <Text style={[styles.termsModalBody, isRTL && styles.rtlText]}>
+              {isAr
+                ? 'عند اختيار الدفع بالبطاقة البنكية CIB أو الذهبية، يتم تحويلك إلى متصفح خارجي مستقل خاص بالبوابة المصرفية المؤمّنة. لا يحفظ المتجر أي بيانات بنكية، ولا يُؤكد الطلب إلا بعد المصادقة المصرفية وإصدار وصل الدفع الإلكتروني.'
+                : 'Lors du règlement par carte CIB ou EDAHABIA, le client est redirigé vers un navigateur web indépendant hébergeant la plateforme de paiement interbancaire sécurisée. Aucune donnée de carte n’est conservée par le marchand ; la commande est confirmée après autorisation bancaire.'}
+            </Text>
+
+            <Pressable
+              onPress={() => {
+                setAcceptedTerms(true);
+                setTermsModalVisible(false);
+              }}
+              style={styles.confirmBtn}
+            >
+              <Text style={styles.confirmText}>
+                {isAr ? 'موافق وإغلاق' : 'Accepter et fermer'}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
 
       {/* Wilaya / Commune Searchable Modal */}
       <Modal visible={pickerType !== null} animationType="slide" onRequestClose={() => setPickerType(null)}>
@@ -501,13 +632,13 @@ export default function MobileCheckoutScreen() {
           )}
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
-  scroll: { padding: 16, gap: 14, paddingBottom: 40 },
+  scroll: { padding: 16, gap: 14, paddingBottom: 48 },
   errorBanner: {
     backgroundColor: '#FEF2F2',
     borderColor: '#FECACA',
@@ -593,7 +724,14 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
-  termsTitle: { fontSize: 12, fontWeight: '700', color: '#1D1D1F' },
+  termsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  termsTitle: { flex: 1, fontSize: 12, fontWeight: '700', color: '#1D1D1F' },
+  readTermsLink: { fontSize: 12, fontWeight: '700', color: '#0071E3' },
   termsBody: { fontSize: 11, color: '#6E6E73', lineHeight: 17 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
   checkLabel: { flex: 1, fontSize: 12, color: '#1D1D1F', fontWeight: '500' },
@@ -609,6 +747,14 @@ const styles = StyleSheet.create({
   refreshLink: { fontSize: 12, fontWeight: '600', color: '#0071E3' },
   captchaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   captchaImg: { width: 150, height: 50, borderRadius: 10, backgroundColor: '#F5F5F7' },
+  captchaPlaceholder: {
+    width: 150,
+    height: 50,
+    borderRadius: 10,
+    backgroundColor: '#F5F5F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   captchaInput: {
     flex: 1,
     height: 46,
@@ -619,6 +765,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 3,
+    color: '#1D1D1F',
   },
   satimBtn: {
     minHeight: 52,
@@ -668,4 +815,7 @@ const styles = StyleSheet.create({
   },
   modalRowText: { fontSize: 15, color: '#1D1D1F' },
   modalFee: { fontSize: 13, fontWeight: '600', color: '#0071E3' },
+  termsModalScroll: { padding: 18, gap: 12, paddingBottom: 40 },
+  termsModalHeading: { fontSize: 15, fontWeight: '700', color: '#1D1D1F', marginTop: 6 },
+  termsModalBody: { fontSize: 13, color: '#6E6E73', lineHeight: 20 },
 });

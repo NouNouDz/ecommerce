@@ -11,6 +11,20 @@ function formatAmount(dzd: number): string {
   return `${num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} DZD`;
 }
 
+function formatAlgeriaDateTime(date: Date): string {
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Africa/Algiers',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(safeDate);
+}
+
 /**
  * Generates an official SATIM-compliant payment receipt PDF buffer.
  */
@@ -49,7 +63,7 @@ export function generateSatimReceiptPdf(
       .fontSize(15)
       .font('Helvetica-Bold')
       .fillColor('#1D1D1F')
-      .text('RECU DE PAIEMENT ELECTRONIQUE / PAYMENT RECEIPT (SATIM)');
+      .text('RECU DE PAIEMENT ELECTRONIQUE / PAYMENT RECEIPT');
     doc.moveDown(0.3);
 
     const statusLine =
@@ -59,20 +73,16 @@ export function generateSatimReceiptPdf(
     doc.fontSize(11).font('Helvetica-Bold').fillColor('#0071E3').text(statusLine);
     doc.moveDown(1);
 
-    // SATIM Required Fields Table
+    // Receipt Required Fields Table
     const rows: Array<[string, string]> = [
       ['Numero de commande (orderNumber)', String(order.orderNumber || '-')],
-      ['Identifiant transaction SATIM (orderId)', String(receipt.orderId || order.satimOrderId || '-')],
+      ['Identifiant de transaction (orderId)', String(receipt.orderId || order.satimOrderId || '-')],
       ['Numero d\'autorisation (approvalCode)', String(receipt.approvalCode || '-')],
-      ['Reponse SATIM (respCode_desc)', String(receipt.respCodeDesc || receipt.actionCodeDescription || '-')],
-      ['Date et heure de la transaction', txDate.toLocaleString('fr-DZ')],
+      ['Reponse (respCode_desc)', String(receipt.respCodeDesc || receipt.actionCodeDescription || '-')],
+      ['Date et heure de la transaction', formatAlgeriaDateTime(txDate)],
       ['Mode de paiement', 'Carte CIB / EDAHABIA'],
       ['Montant du paiement', formatAmount(order.totalDzd)],
     ];
-
-    if (receipt.pan) {
-      rows.push(['Numero de carte (masque)', String(receipt.pan)]);
-    }
 
     rows.push(['Client', `${order.customerName} (${order.phone})`]);
     rows.push([
@@ -133,7 +143,7 @@ export function generateSatimReceiptPdf(
       .font('Helvetica-Bold')
       .fillColor('#1D1D1F')
       .text(
-        'En cas de probleme de paiement, veuillez contacter le numero vert de la SATIM : 3020',
+        'En cas de probleme de paiement, veuillez contacter le numero vert : 3020',
         130,
         footerY + 18,
         { width: 405, align: 'left' },

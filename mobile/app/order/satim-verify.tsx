@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { OrderDTO } from '@store/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Image,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,176 +17,458 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { useMobileCart } from '../../src/context/CartContext';
 import { useMobileLanguage } from '../../src/context/LanguageContext';
 import { mobileApiClient } from '../../src/lib/api';
 import { notifyOrderConfirmed } from '../../src/lib/notifications';
 
+function formatAlgeriaDateTime(isoOrDate: string | Date): string {
+  const date = new Date(isoOrDate);
+  if (Number.isNaN(date.getTime())) return '-';
+  try {
+    return new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Algiers',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch {
+    const dz = new Date(date.getTime() + 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(dz.getUTCDate())}/${pad(dz.getUTCMonth() + 1)}/${dz.getUTCFullYear()} ${pad(dz.getUTCHours())}:${pad(dz.getUTCMinutes())}:${pad(dz.getUTCSeconds())}`;
+  }
+}
+
+function extractQueryParam(url: string, key: string): string | undefined {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = url.match(new RegExp(`[?&]${escaped}=([^&#]+)`, 'i'));
+  if (!match?.[1]) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+function isPaymentCallbackUrl(url: string): boolean {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('/order/payment-return') ||
+    lower.includes('/order/payment-failed') ||
+    lower.startsWith('gsfsimou://')
+  );
+}
+
 export default function MobileSatimVerifyScreen() {
-  const { orderId, orderNumber } = useLocalSearchParams<{
+  const { orderId, paymentUrl } = useLocalSearchParams<{
     orderId: string;
-    orderNumber: string;
+    paymentUrl?: string;
   }>();
   const router = useRouter();
   const { locale, isRTL } = useMobileLanguage();
   const { clearCart } = useMobileCart();
 
+  const currentOrderId = Array.isArray(orderId) ? orderId[0] : orderId;
+  const initialPaymentUrl = Array.isArray(paymentUrl) ? paymentUrl[0] : paymentUrl;
+
+  const [showWebView, setShowWebView] = useState(Boolean(initialPaymentUrl));
+  const [webLoading, setWebLoading] = useState(true);
+  const [webError, setWebError] = useState('');
+  const [canGoBack, setCanGoBack] = useState(false);
+
   const [checking, setChecking] = useState(false);
+  const [verifiedAttempted, setVerifiedAttempted] = useState(false);
   const [paidOrder, setPaidOrder] = useState<OrderDTO | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [emailInput, setEmailInput] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [emailMsg, setEmailMsg] = useState('');
 
+  const webViewRef = useRef<WebView<{}>>(null);
+  const callbackHandledRef = useRef(false);
+  const checkingRef = useRef(false);
+  const paidRef = useRef(false);
   const isAr = locale === 'ar';
 
-  const verifyNow = useCallback(async () => {
-    if (!orderId || checking) return;
-    setChecking(true);
-    setStatusMessage('');
-    try {
-      const res = await mobileApiClient.confirmSatimOrder(String(orderId), locale);
-      if (res.paid) {
-        clearCart();
-        setPaidOrder(res.order);
-        setStatusMessage(res.satimMessage);
-        await notifyOrderConfirmed(res.order.orderNumber, isAr);
+  const verifyNow = useCallback(
+    async (overrideOrderId?: string) => {
+      const targetOrderId = overrideOrderId || currentOrderId;
+      if (!targetOrderId || checkingRef.current || paidRef.current) return;
+      checkingRef.current = true;
+      setChecking(true);
+      setStatusMessage('');
+      try {
+        const res = await mobileApiClient.confirmSatimOrder(String(targetOrderId), locale);
+        setVerifiedAttempted(true);
+        if (res.paid) {
+          paidRef.current = true;
+          clearCart();
+          setPaidOrder(res.order);
+          setStatusMessage(res.satimMessage);
+          await notifyOrderConfirmed(res.order.orderNumber, isAr);
+          return;
+        }
+        setStatusMessage(
+          res.satimMessage ||
+            (isAr ? 'لم يتم تأكيد الدفع بعد أو تم رفضه.' : 'Paiement non confirmé ou refusé.'),
+        );
+      } catch (err: any) {
+        setVerifiedAttempted(true);
+        setStatusMessage(err?.message || 'Erreur lors de la vérification du paiement.');
+      } finally {
+        checkingRef.current = false;
+        setChecking(false);
+      }
+    },
+    [currentOrderId, locale, isAr, clearCart],
+  );
+
+  const handleWebViewCallback = useCallback(
+    (url: string) => {
+      if (callbackHandledRef.current) return;
+      callbackHandledRef.current = true;
+      setShowWebView(false);
+
+      const lower = url.toLowerCase();
+      if (lower.startsWith('gsfsimou://checkout')) {
+        router.replace('/checkout');
         return;
       }
-      setStatusMessage(
-        res.satimMessage ||
-          (isAr ? 'لم يتم تأكيد الدفع بعد أو تم رفضه.' : 'Paiement non confirmé ou refusé.'),
-      );
-    } catch (err: any) {
-      setStatusMessage(err?.message || 'Erreur lors de la vérification SATIM.');
-    } finally {
-      setChecking(false);
+
+      const callbackOrderId =
+        extractQueryParam(url, 'orderId') ||
+        extractQueryParam(url, 'mdOrder') ||
+        currentOrderId;
+      verifyNow(callbackOrderId);
+    },
+    [currentOrderId, router, verifyNow],
+  );
+
+  const handleCloseWebView = useCallback(() => {
+    if (callbackHandledRef.current) return;
+    callbackHandledRef.current = true;
+    setShowWebView(false);
+    verifyNow(currentOrderId);
+  }, [currentOrderId, verifyNow]);
+
+  useEffect(() => {
+    callbackHandledRef.current = false;
+    paidRef.current = false;
+    setPaidOrder(null);
+    setVerifiedAttempted(false);
+    setStatusMessage('');
+    setWebError('');
+
+    if (initialPaymentUrl) {
+      setShowWebView(true);
+      setWebLoading(true);
+    } else {
+      setShowWebView(false);
+      if (currentOrderId) {
+        verifyNow(currentOrderId);
+      }
     }
-  }, [orderId, checking, locale, isAr, clearCart]);
+  }, [currentOrderId, initialPaymentUrl, verifyNow]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        verifyNow();
+      if (state === 'active' && !showWebView && !paidRef.current && currentOrderId) {
+        verifyNow(currentOrderId);
       }
     });
     return () => sub.remove();
-  }, [verifyNow]);
+  }, [currentOrderId, showWebView, verifyNow]);
+
+  useEffect(() => {
+    if (!showWebView) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (canGoBack && webViewRef.current) {
+        webViewRef.current.goBack();
+        return true;
+      }
+      handleCloseWebView();
+      return true;
+    });
+    return () => sub.remove();
+  }, [showWebView, canGoBack, handleCloseWebView]);
 
   const handleSendEmail = async () => {
-    if (!orderId || !emailInput.trim()) return;
+    const cleanEmail = emailInput.trim();
+    if (!orderId || sendingEmail) return;
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailMsg(
+        isAr ? 'يرجى إدخال بريد إلكتروني صحيح.' : 'Veuillez saisir une adresse e-mail valide.',
+      );
+      return;
+    }
+    setSendingEmail(true);
     setEmailMsg('');
     try {
       const res = await mobileApiClient.emailSatimReceipt(
         String(orderId),
-        emailInput.trim(),
+        cleanEmail,
         locale,
       );
       setEmailMsg(res.message);
+      setEmailInput('');
     } catch (err: any) {
-      setEmailMsg(err?.message || 'Erreur');
+      setEmailMsg(err?.message || 'Erreur lors de l’envoi de l’e-mail.');
+    } finally {
+      setSendingEmail(false);
     }
   };
+
+  if (showWebView && initialPaymentUrl) {
+    return (
+      <View style={styles.webContainer}>
+        <Stack.Screen
+          options={{
+            title: isAr ? 'الدفع CIB / الذهبية' : 'Paiement CIB / EDAHABIA',
+            headerBackVisible: false,
+            headerRight: () => (
+              <Pressable onPress={handleCloseWebView} style={styles.webCloseBtn}>
+                <Text style={styles.webCloseText}>{isAr ? 'إلغاء' : 'Fermer'}</Text>
+              </Pressable>
+            ),
+          }}
+        />
+        {webLoading && !webError ? (
+          <View style={styles.webProgressRow}>
+            <ActivityIndicator size="small" color="#0071E3" />
+            <Text style={styles.webProgressText}>
+              {isAr ? 'جاري تحميل صفحة الدفع الآمنة...' : 'Chargement de la page de paiement...'}
+            </Text>
+          </View>
+        ) : null}
+
+        {webError ? (
+          <View style={styles.webErrorBox}>
+            <Ionicons name="warning-outline" size={44} color="#B91C1C" />
+            <Text style={styles.statusMsg}>{webError}</Text>
+            <Pressable
+              onPress={() => {
+                setWebError('');
+                setWebLoading(true);
+                webViewRef.current?.reload();
+              }}
+              style={styles.primaryBtn}
+            >
+              <Text style={styles.primaryBtnText}>{isAr ? 'إعادة المحاولة' : 'Réessayer'}</Text>
+            </Pressable>
+            <Pressable onPress={handleCloseWebView} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryBtnText}>
+                {isAr ? 'التحقق أو العودة' : 'Vérifier ou revenir'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <WebView<{}>
+            ref={webViewRef}
+            source={{ uri: initialPaymentUrl }}
+            style={{ flex: 1 }}
+            javaScriptEnabled
+            domStorageEnabled
+            thirdPartyCookiesEnabled
+            sharedCookiesEnabled
+            setSupportMultipleWindows={false}
+            mixedContentMode="compatibility"
+            allowsBackForwardNavigationGestures
+            originWhitelist={['https://*', 'http://*', 'gsfsimou://*']}
+            onLoadStart={(e) => {
+              setWebLoading(true);
+              if (isPaymentCallbackUrl(e.nativeEvent.url)) {
+                handleWebViewCallback(e.nativeEvent.url);
+              }
+            }}
+            onLoadEnd={() => setWebLoading(false)}
+            onError={(e) => {
+              setWebLoading(false);
+              setWebError(
+                e.nativeEvent.description ||
+                  (isAr ? 'تعذر تحميل صفحة الدفع.' : 'Impossible de charger la page de paiement.'),
+              );
+            }}
+            onShouldStartLoadWithRequest={(req) => {
+              if (isPaymentCallbackUrl(req.url)) {
+                handleWebViewCallback(req.url);
+                return false;
+              }
+              return true;
+            }}
+            onNavigationStateChange={(navState) => {
+              setCanGoBack(navState.canGoBack);
+              if (isPaymentCallbackUrl(navState.url)) {
+                handleWebViewCallback(navState.url);
+              }
+            }}
+            onMessage={(event) => {
+              try {
+                const payload = JSON.parse(event.nativeEvent.data || '{}') as {
+                  type?: string;
+                  orderId?: string;
+                };
+                if (payload.type === 'SATIM_CALLBACK') {
+                  if (callbackHandledRef.current) return;
+                  callbackHandledRef.current = true;
+                  setShowWebView(false);
+                  verifyNow(payload.orderId || currentOrderId);
+                }
+              } catch {
+                // Ignore unrelated postMessages from bank/ACS pages
+              }
+            }}
+          />
+        )}
+      </View>
+    );
+  }
 
   if (paidOrder) {
     const receipt = paidOrder.satimReceipt;
     const txId = receipt?.orderId || paidOrder.satimOrderId || String(orderId);
+    const respDesc =
+      receipt?.respCodeDesc || receipt?.actionCodeDescription || statusMessage;
     return (
-      <ScrollView contentContainerStyle={styles.paidScroll}>
-        <Stack.Screen options={{ title: paidOrder.orderNumber }} />
-        <Ionicons name="checkmark-circle" size={56} color="#059669" />
-        <Text style={styles.title}>
-          {isAr ? 'تم قبول الدفع وتأكيد الطلب' : 'Paiement accepté'}
-        </Text>
-        <Text style={styles.okMsg}>{statusMessage}</Text>
-
-        <View style={styles.receiptCard}>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>
-            orderNumber : {paidOrder.orderNumber}
-          </Text>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>orderId : {txId}</Text>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>
-            approvalCode : {receipt?.approvalCode || '-'}
-          </Text>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>
-            {isAr ? 'وسيلة الدفع : بطاقة CIB / الذهبية' : 'Mode : Carte CIB / EDAHABIA'}
-          </Text>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>
-            Date : {new Date(receipt?.verifiedAt || paidOrder.updatedAt).toLocaleString('fr-DZ')}
-          </Text>
-          <Text style={[styles.line, isRTL && styles.rtlText]}>
-            Montant : {paidOrder.totalDzd.toFixed(2)} DZD
-          </Text>
-          <View style={styles.helplineBox}>
-            <Image
-              source={require('../../assets/satim/3020.png')}
-              style={styles.logo3020}
-              resizeMode="contain"
-            />
-            <Text style={styles.helpline}>
-              {isAr
-                ? 'في حالة وجود مشكلة في الدفع يرجى الاتصال بالرقم الأخضر SATIM : 3020'
-                : 'En cas de problème de paiement, contactez le numéro vert SATIM : 3020'}
-            </Text>
-          </View>
-        </View>
-
-        <Pressable
-          onPress={() => Linking.openURL(mobileApiClient.getSatimReceiptPdfUrl(txId, locale))}
-          style={styles.primaryBtn}
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.paidScroll}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.primaryBtnText}>
-            {isAr ? 'تحميل الوصل PDF' : 'Télécharger le reçu PDF'}
+          <Stack.Screen options={{ title: paidOrder.orderNumber }} />
+          <Ionicons name="checkmark-circle" size={56} color="#059669" />
+          <Text style={styles.title}>
+            {isAr ? 'تم قبول الدفع وتأكيد الطلب' : 'Paiement accepté'}
           </Text>
-        </Pressable>
+          <Text style={styles.okMsg}>{respDesc}</Text>
 
-        <View style={styles.emailBox}>
-          <TextInput
-            value={emailInput}
-            onChangeText={setEmailInput}
-            placeholder="email@exemple.dz"
-            keyboardType="email-address"
-            style={styles.emailInput}
-          />
-          <Pressable onPress={handleSendEmail} style={styles.secondaryBtn}>
-            <Text style={styles.secondaryBtnText}>
-              {isAr ? 'إرسال PDF بالبريد' : 'Envoyer PDF par e-mail'}
+          <View style={styles.receiptCard}>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              orderNumber : {paidOrder.orderNumber}
+            </Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>orderId : {txId}</Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              approvalCode : {receipt?.approvalCode || '-'}
+            </Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              respCode_desc : {respDesc || '-'}
+            </Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              {isAr ? 'وسيلة الدفع : بطاقة CIB / الذهبية' : 'Mode : Carte CIB / EDAHABIA'}
+            </Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              Date : {formatAlgeriaDateTime(receipt?.verifiedAt || paidOrder.updatedAt)}
+            </Text>
+            <Text style={[styles.line, isRTL && styles.rtlText]}>
+              Montant : {paidOrder.totalDzd.toFixed(2)} DZD
+            </Text>
+            <View style={styles.helplineBox}>
+              <Image
+                source={require('../../assets/satim/3020.png')}
+                style={styles.logo3020}
+                resizeMode="contain"
+              />
+              <Text style={styles.helpline}>
+                {isAr
+                  ? 'في حالة وجود مشكلة في الدفع يرجى الاتصال بالرقم الأخضر : 3020'
+                  : 'En cas de problème de paiement, veuillez contacter le numéro vert : 3020'}
+              </Text>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => Linking.openURL(mobileApiClient.getSatimReceiptPdfUrl(txId, locale))}
+            style={styles.primaryBtn}
+          >
+            <Text style={styles.primaryBtnText}>
+              {isAr ? 'تحميل الوصل PDF' : 'Télécharger le reçu PDF'}
             </Text>
           </Pressable>
-          {emailMsg ? <Text style={styles.infoMsg}>{emailMsg}</Text> : null}
-        </View>
 
-        <Pressable onPress={() => router.replace('/(tabs)')} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryBtnText}>
-            {isAr ? 'العودة للرئيسية' : 'Retour à l’accueil'}
-          </Text>
-        </Pressable>
-      </ScrollView>
+          <View style={styles.emailBox}>
+            <TextInput
+              value={emailInput}
+              onChangeText={setEmailInput}
+              placeholder="email@exemple.dz"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.emailInput}
+            />
+            <Pressable
+              onPress={handleSendEmail}
+              disabled={sendingEmail}
+              style={[styles.secondaryBtn, sendingEmail && { opacity: 0.6 }]}
+            >
+              {sendingEmail ? (
+                <ActivityIndicator color="#1D1D1F" />
+              ) : (
+                <Text style={styles.secondaryBtnText}>
+                  {isAr ? 'إرسال PDF بالبريد' : 'Envoyer PDF par e-mail'}
+                </Text>
+              )}
+            </Pressable>
+            {emailMsg ? <Text style={styles.infoMsg}>{emailMsg}</Text> : null}
+          </View>
+
+          <Pressable onPress={() => router.replace('/(tabs)')} style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>
+              {isAr ? 'العودة للرئيسية' : 'Retour à l’accueil'}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 
   return (
     <View style={styles.container}>
       <Stack.Screen
-        options={{ title: isAr ? 'التحقق من الدفع' : 'Vérification SATIM' }}
+        options={{
+          title: isAr ? 'التحقق من الدفع' : 'Paiement CIB / EDAHABIA',
+          headerBackVisible: false,
+        }}
       />
-      <Ionicons name="card-outline" size={52} color="#0071E3" />
+      <Ionicons name={checking ? 'sync-outline' : 'card-outline'} size={52} color="#0071E3" />
       <Text style={styles.title}>
-        {isAr ? 'بوابة الدفع SATIM' : 'Paiement CIB / EDAHABIA'}
+        {isAr ? 'الدفع الإلكتروني (CIB / الذهبية)' : 'Paiement CIB / EDAHABIA'}
       </Text>
-      {orderNumber ? <Text style={styles.orderNum}>{orderNumber}</Text> : null}
       <Text style={styles.desc}>
-        {isAr
-          ? 'بعد إتمام الدفع في المتصفح الخارجي، اضغط أدناه للتحقق من حالة الطلب.'
-          : 'Une fois le paiement effectué dans votre navigateur, appuyez ci-dessous pour vérifier le statut.'}
+        {checking
+          ? isAr
+            ? 'جاري التحقق من حالة الدفع...'
+            : 'Vérification du statut de votre paiement en cours...'
+          : isAr
+            ? 'اضغط أدناه للتحقق من حالة الدفع أو العودة إلى صفحة الطلب.'
+            : 'Appuyez ci-dessous pour vérifier le paiement ou retourner au checkout.'}
       </Text>
 
       {statusMessage ? <Text style={styles.statusMsg}>{statusMessage}</Text> : null}
 
-      <Text style={styles.helpline}>
-        {isAr ? 'الرقم الأخضر SATIM : 3020' : 'Numéro vert SATIM : 3020'}
-      </Text>
+      {verifiedAttempted && statusMessage ? (
+        <View style={styles.helplineBox}>
+          <Image
+            source={require('../../assets/satim/3020.png')}
+            style={styles.logo3020}
+            resizeMode="contain"
+          />
+          <Text style={styles.helpline}>
+            {isAr
+              ? 'في حالة وجود مشكلة في الدفع يرجى الاتصال بالرقم الأخضر : 3020'
+              : 'En cas de problème de paiement, veuillez contacter le numéro vert : 3020'}
+          </Text>
+        </View>
+      ) : null}
 
-      <Pressable onPress={verifyNow} disabled={checking} style={styles.primaryBtn}>
+      <Pressable onPress={() => verifyNow()} disabled={checking} style={styles.primaryBtn}>
         {checking ? (
           <ActivityIndicator color="#FFFFFF" />
         ) : (
@@ -203,6 +488,43 @@ export default function MobileSatimVerifyScreen() {
 }
 
 const styles = StyleSheet.create({
+  webContainer: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  webCloseBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: '#F5F5F7',
+  },
+  webCloseText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1D1D1F',
+  },
+  webProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    backgroundColor: '#F5F5F7',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E5E7',
+  },
+  webProgressText: {
+    fontSize: 12,
+    color: '#6E6E73',
+    fontWeight: '500',
+  },
+  webErrorBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 12,
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -233,7 +555,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   line: { fontSize: 13, color: '#1D1D1F', fontWeight: '500' },
-  helplineBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  helplineBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, width: '100%' },
   logo3020: { width: 52, height: 28 },
   helpline: { flex: 1, fontSize: 12, color: '#0071E3', fontWeight: '700' },
   emailBox: { width: '100%', gap: 8 },

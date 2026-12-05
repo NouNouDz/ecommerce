@@ -23,12 +23,12 @@ const STATIC_LEGAL: Record<
       'متجر مخصص حصرياً لبيع الهواتف الذكية الجديدة والسماعات والشواحن والإكسسوارات المادية في الجزائر دون أي منتجات رقمية أو أرصدة افتراضية.',
   },
   terms: {
-    titleFr: 'Conditions Générales de Vente',
-    titleAr: 'شروط البيع العامة',
+    titleFr: 'Conditions Générales d’Utilisation et de Vente (CGU / CGV)',
+    titleAr: 'الشروط العامة للاستخدام والبيع (CGU / CGV)',
     bodyFr:
-      'Les prix sont exprimés en DZD. Le paiement à la livraison s’effectue en espèces à la réception du colis. Le paiement électronique SATIM reste désactivé jusqu’à approbation officielle.',
+      '1. Conditions Générales d’Utilisation (CGU) : L’utilisateur garantit l’exactitude de ses coordonnées et s’interdit tout usage automatisé.\n\n2. Conditions Générales de Vente (CGV) : Les produits vendus sont des biens physiques électroniques facturés en DZD.\n\n3. Paiement : Règlement à la livraison en espèces ou en ligne par carte CIB / EDAHABIA via la plateforme interbancaire sécurisée dédiée.',
     bodyAr:
-      'الأسعار معروضة بالدينار الجزائري (DZD). يتم الدفع نقداً عند استلام الطرد. الدفع الإلكتروني عبر SATIM غير مفعّل إلا بعد الاعتماد الرسمي.',
+      '1. الشروط العامة للاستخدام (CGU): يلتزم المستخدم بتقديم بيانات صحيحة وعدم استخدام أي وسائل آلية.\n\n2. الشروط العامة للبيع (CGV): المنتجات المعروضة سلع إلكترونية مادية مسعرة بالدينار الجزائري (DZD).\n\n3. الدفع: نقداً عند الاستلام أو إلكترونياً عبر بطاقة CIB / الذهبية عبر منصة الدفع البيبنكية المؤمّنة.',
   },
   privacy: {
     titleFr: 'Politique de confidentialité',

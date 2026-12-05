@@ -24,7 +24,7 @@ export default function RootLayout() {
             <Stack.Screen name="product/[slug]" options={{ title: '' }} />
             <Stack.Screen name="checkout" options={{ title: 'Checkout' }} />
             <Stack.Screen name="order/[orderNumber]" options={{ title: 'Order' }} />
-            <Stack.Screen name="order/satim-verify" options={{ title: 'SATIM' }} />
+            <Stack.Screen name="order/satim-verify" options={{ title: 'CIB / EDAHABIA' }} />
             <Stack.Screen name="legal/[slug]" options={{ title: '' }} />
           </Stack>
         </MobileCartProvider>

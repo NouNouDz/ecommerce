@@ -12,6 +12,8 @@ export type PaymentMethod = 'cod' | 'satim';
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 
+export type OrderSource = 'web' | 'mobile';
+
 export interface ProductSpec {
   label: string;
   value: string;
@@ -172,6 +174,7 @@ export interface CreateOrderInput {
   deliveryInstructions?: string;
   paymentMethod: PaymentMethod;
   locale?: Locale;
+  source?: OrderSource;
   acceptedTerms?: boolean;
   captchaToken?: string;
   captchaAnswer?: string;
@@ -230,6 +233,7 @@ export interface OrderDTO {
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   locale?: Locale;
+  source?: OrderSource;
   statusHistory: OrderStatusHistoryEntry[];
   receiptToken?: string;
   satimOrderId?: string;

@@ -6,7 +6,7 @@ export function isEmailConfigured(): boolean {
   const host = (process.env.SMTP_HOST ?? env.SMTP_HOST).trim();
   const user = (process.env.SMTP_USER ?? env.SMTP_USER).trim();
   const pass = (process.env.SMTP_PASS ?? env.SMTP_PASS).trim();
-  return Boolean(host && user && pass);
+  return Boolean(host && (!user || pass));
 }
 
 export async function sendSatimReceiptPdfEmail(params: {
@@ -18,7 +18,9 @@ export async function sendSatimReceiptPdfEmail(params: {
 }): Promise<void> {
   if (!isEmailConfigured()) {
     throw new AppError(
-      'SMTP email server is not configured in backend/.env (SMTP_HOST, SMTP_USER, SMTP_PASS).',
+      params.locale === 'ar'
+        ? 'خدمة إرسال البريد الإلكتروني (SMTP) غير مهيأة على الخادم.'
+        : 'Le serveur e-mail SMTP n’est pas configuré sur le serveur (SMTP_HOST, SMTP_USER, SMTP_PASS).',
       503,
       'SMTP_NOT_CONFIGURED',
     );
@@ -29,39 +31,50 @@ export async function sendSatimReceiptPdfEmail(params: {
   const secure =
     process.env.SMTP_SECURE !== undefined
       ? process.env.SMTP_SECURE === 'true'
-      : env.SMTP_SECURE;
+      : port === 465 || env.SMTP_SECURE;
   const user = (process.env.SMTP_USER ?? env.SMTP_USER).trim();
   const pass = (process.env.SMTP_PASS ?? env.SMTP_PASS).trim();
-  const from = (process.env.SMTP_FROM ?? env.SMTP_FROM).trim() || user;
+  const from = (process.env.SMTP_FROM ?? env.SMTP_FROM).trim() || user || 'noreply@gsfsimou.com.dz';
 
   const transporter = nodemailer.createTransport({
     host,
     port,
     secure,
-    auth: { user, pass },
+    ...(user ? { auth: { user, pass } } : {}),
   });
 
   const subject =
     params.locale === 'ar'
       ? `${params.storeName} — وصل الدفع الإلكتروني ${params.orderNumber}`
-      : `${params.storeName} — Reçu de paiement SATIM ${params.orderNumber}`;
+      : `${params.storeName} — Reçu de paiement électronique ${params.orderNumber}`;
 
   const text =
     params.locale === 'ar'
-      ? `تجدون رفقة هذا البريد وصل الدفع الإلكتروني للطلب رقم ${params.orderNumber} بصيغة PDF.\nفي حال وجود أي إشكال بخصوص الدفع يرجى الاتصال بالرقم الأخضر SATIM: 3020.`
-      : `Veuillez trouver ci-joint votre reçu de paiement électronique SATIM au format PDF pour la commande ${params.orderNumber}.\nEn cas de problème de paiement, veuillez contacter le numéro vert de la SATIM : 3020.`;
+      ? `تجدون رفقة هذا البريد وصل الدفع الإلكتروني للطلب رقم ${params.orderNumber} بصيغة PDF.\nفي حال وجود أي إشكال بخصوص الدفع يرجى الاتصال بالرقم الأخضر : 3020.`
+      : `Veuillez trouver ci-joint votre reçu de paiement électronique au format PDF pour la commande ${params.orderNumber}.\nEn cas de problème de paiement, veuillez contacter le numéro vert : 3020.`;
 
-  await transporter.sendMail({
-    from,
-    to: params.to,
-    subject,
-    text,
-    attachments: [
-      {
-        filename: `recu-${params.orderNumber}.pdf`,
-        content: params.pdfBuffer,
-        contentType: 'application/pdf',
-      },
-    ],
-  });
+  try {
+    await transporter.sendMail({
+      from,
+      to: params.to,
+      subject,
+      text,
+      attachments: [
+        {
+          filename: `recu-${params.orderNumber}.pdf`,
+          content: params.pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+  } catch (err: any) {
+    console.error('[EmailService] Failed to send receipt PDF:', err?.message || err);
+    throw new AppError(
+      params.locale === 'ar'
+        ? 'تعذر إرسال البريد الإلكتروني عبر خادم SMTP.'
+        : `Échec de l’envoi de l’e-mail : ${err?.message || 'erreur SMTP'}`,
+      502,
+      'EMAIL_SEND_FAILED',
+    );
+  }
 }

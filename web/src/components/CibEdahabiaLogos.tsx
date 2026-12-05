@@ -23,7 +23,7 @@ export function Satim3020Logo({ compact = false }: { compact?: boolean }) {
     <span className="inline-flex items-center justify-center rounded-lg bg-white px-1.5 py-0.5 border border-[#E5E5E7] shrink-0">
       <img
         src="/images/satim/3020.png"
-        alt="SATIM 3020 Appel Gratuit"
+        alt="3020 Appel Gratuit"
         className={`${compact ? 'h-7' : 'h-9'} w-auto object-contain`}
       />
     </span>

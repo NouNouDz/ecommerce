@@ -118,6 +118,7 @@ export function toOrderDTO(doc: IOrder | Record<string, any>, includeToken = fal
     paymentStatus: doc.paymentStatus,
     orderStatus: doc.orderStatus,
     locale: doc.locale || 'fr',
+    source: doc.source || 'web',
     statusHistory: (doc.statusHistory || []).map((h: any) => ({
       status: h.status,
       note: h.note,
@@ -135,7 +136,6 @@ export function toOrderDTO(doc: IOrder | Record<string, any>, includeToken = fal
           respCode: doc.satimReceipt.respCode,
           respCodeDesc: doc.satimReceipt.respCodeDesc,
           approvalCode: doc.satimReceipt.approvalCode,
-          pan: doc.satimReceipt.pan,
           depositAmountDzd: doc.satimReceipt.depositAmountDzd,
           verifiedAt: doc.satimReceipt.verifiedAt
             ? new Date(doc.satimReceipt.verifiedAt).toISOString()

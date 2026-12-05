@@ -32,6 +32,7 @@ export const createOrderSchema = z.object({
   deliveryInstructions: z.string().trim().max(300).optional().default(''),
   paymentMethod: z.enum(['cod', 'satim']).default('cod'),
   locale: z.enum(['fr', 'ar']).optional().default('fr'),
+  source: z.enum(['web', 'mobile']).optional().default('web'),
   acceptedTerms: z.boolean().optional(),
   captchaToken: z.string().trim().optional(),
   captchaAnswer: z.string().trim().optional(),
@@ -70,12 +71,22 @@ async function restoreStockReservations(reservations: StockReservation[]): Promi
 }
 
 function generateOrderNumber(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-  return `CMD-${y}${m}${d}-${suffix}`;
+  // SATIM certification requirement: 10 positions max, alphanumeric only (no special chars or hyphens).
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Algiers',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  const datePrefix = `${part('year')}${part('month')}${part('day')}`;
+  const alphabet = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = crypto.randomBytes(4);
+  let suffix = '';
+  for (let i = 0; i < 4; i += 1) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `${datePrefix}${suffix}`;
 }
 
 export async function getCaptcha(_req: Request, res: Response): Promise<void> {
@@ -323,6 +334,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
       paymentStatus: paymentInit.paymentStatus,
       orderStatus: 'pending',
       locale: input.locale,
+      source: input.source,
       satimOrderId: paymentInit.providerOrderId,
       statusHistory: [
         {
@@ -401,7 +413,7 @@ export async function confirmSatimOrder(req: Request, res: Response): Promise<vo
       };
       order.statusHistory.push({
         status: order.orderStatus,
-        note: `Paiement SATIM confirmé (${verification.receipt.approvalCode || orderId})`,
+        note: `Paiement CIB/EDAHABIA confirmé (${verification.receipt.approvalCode || orderId})`,
         updatedAt: new Date(),
       });
       await order.save();
@@ -436,7 +448,7 @@ export async function confirmSatimOrder(req: Request, res: Response): Promise<vo
         $push: {
           statusHistory: {
             status: 'cancelled',
-            note: `Paiement SATIM refusé/annulé : ${verification.satimMessage}`,
+            note: `Paiement CIB/EDAHABIA refusé/annulé : ${verification.satimMessage}`,
             updatedAt: new Date(),
           },
         },

@@ -16,6 +16,7 @@ RUN cd backend && npm run build
 FROM node:22-alpine AS runner
 WORKDIR /app/backend
 ENV NODE_ENV=production
+ENV TZ=Africa/Algiers
 
 COPY --from=builder /app/shared ./../shared
 COPY --from=builder /app/backend/package*.json ./

@@ -85,7 +85,7 @@ export class SatimPaymentProvider implements IPaymentProvider {
     const cfg = this.getConfig();
     if (!this.isEnabled()) {
       throw new AppError(
-        'Electronic SATIM payment is not yet active. Please use Cash on Delivery.',
+        'Electronic card payment (CIB / EDAHABIA) is not yet active. Please use Cash on Delivery.',
         400,
         'SATIM_NOT_ENABLED',
       );
@@ -94,14 +94,18 @@ export class SatimPaymentProvider implements IPaymentProvider {
     const amountCentimes = Math.round(ctx.amountDzd * 100);
     if (amountCentimes < 5000) {
       throw new AppError(
-        'Le montant minimum pour le paiement SATIM est de 50 DZD.',
+        'Le montant minimum pour le paiement par carte est de 50 DZD.',
         400,
         'SATIM_MIN_AMOUNT',
       );
     }
 
+    const cleanOrderNumber = String(ctx.orderNumber || '')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 10);
+
     const jsonParams: Record<string, string> = {
-      udf1: ctx.orderNumber,
+      udf1: cleanOrderNumber,
     };
     if (cfg.terminalId) {
       jsonParams.force_terminal_id = cfg.terminalId;
@@ -110,13 +114,13 @@ export class SatimPaymentProvider implements IPaymentProvider {
     const params = new URLSearchParams({
       userName: cfg.userName,
       password: cfg.password,
-      orderNumber: ctx.orderNumber,
+      orderNumber: cleanOrderNumber,
       amount: String(amountCentimes),
       currency: '012', // ISO 4217 numeric code for DZD
       returnUrl: cfg.returnUrl,
       failUrl: cfg.failUrl,
       language: ctx.locale === 'ar' ? 'ar' : 'fr',
-      description: `Order ${ctx.orderNumber}`,
+      description: `Cmd ${cleanOrderNumber}`,
       jsonParams: JSON.stringify(jsonParams),
     });
 
@@ -194,7 +198,6 @@ export class SatimPaymentProvider implements IPaymentProvider {
       payload.params?.respCode !== undefined ? String(payload.params.respCode) : undefined;
     const respCodeDesc = String(payload.params?.respCode_desc || '').trim();
     const approvalCode = String(payload.approvalCode || payload.authRefNum || '').trim();
-    const pan = String(payload.Pan || payload.pan || '').trim();
     const rawAmount = payload.depositAmount ?? payload.Amount ?? payload.amount;
     const depositAmountDzd =
       rawAmount !== undefined && Number.isFinite(Number(rawAmount))
@@ -237,7 +240,6 @@ export class SatimPaymentProvider implements IPaymentProvider {
         respCode,
         respCodeDesc: respCodeDesc || undefined,
         approvalCode: approvalCode || undefined,
-        pan: pan || undefined,
         depositAmountDzd,
         verifiedAt: new Date().toISOString(),
       },
@@ -268,11 +270,11 @@ export function getPublicPaymentMethodsStatus() {
     satim: {
       enabled: providers.satim.isEnabled(),
       statusNoteFr: providers.satim.isEnabled()
-        ? 'Paiement en ligne sécurisé par carte CIB et Edahabia (SATIM).'
-        : 'Bientôt disponible — en attente d’activation officielle auprès de SATIM.',
+        ? 'Paiement en ligne sécurisé par carte CIB et EDAHABIA.'
+        : 'Bientôt disponible — paiement en ligne par carte CIB et EDAHABIA.',
       statusNoteAr: providers.satim.isEnabled()
-        ? 'الدفع الإلكتروني الآمن عبر بطاقة CIB والذهبية (SATIM).'
-        : 'قريباً — في انتظار التفعيل الرسمي عبر SATIM.',
+        ? 'الدفع الإلكتروني الآمن عبر بطاقة CIB والذهبية.'
+        : 'قريباً — الدفع الإلكتروني عبر بطاقة CIB والذهبية.',
     },
   };
 }

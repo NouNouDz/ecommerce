@@ -2,9 +2,24 @@ import { StoreApiClient } from '@store/shared';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+const PROD_API_URL = 'https://gsfsimou.com.dz';
+
+function isLocalDevUrl(url: string): boolean {
+  return /^https?:\/\/(10\.0\.2\.2|localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+}
+
 function resolveDefaultApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (envUrl) return envUrl;
+  if (envUrl) {
+    if (!__DEV__ && isLocalDevUrl(envUrl)) {
+      return PROD_API_URL;
+    }
+    return envUrl;
+  }
+
+  if (!__DEV__) {
+    return PROD_API_URL;
+  }
 
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {

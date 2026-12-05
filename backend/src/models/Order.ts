@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Document, type Types } from 'mongoose';
-import type { OrderStatus, PaymentMethod, PaymentStatus } from '@store/shared';
+import type { OrderSource, OrderStatus, PaymentMethod, PaymentStatus } from '@store/shared';
 
 export interface IOrderItem {
   product: Types.ObjectId;
@@ -54,6 +54,7 @@ export interface IOrder extends Document {
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   locale?: 'fr' | 'ar';
+  source?: OrderSource;
   satimOrderId?: string;
   satimReceipt?: ISatimReceipt;
   statusHistory: IOrderStatusHistory[];
@@ -139,6 +140,7 @@ const OrderSchema = new Schema<IOrder>(
       index: true,
     },
     locale: { type: String, enum: ['fr', 'ar'], default: 'fr' },
+    source: { type: String, enum: ['web', 'mobile'], default: 'web' },
     satimOrderId: { type: String, trim: true, index: true },
     satimReceipt: { type: SatimReceiptSchema },
     statusHistory: { type: [OrderStatusHistorySchema], default: [] },

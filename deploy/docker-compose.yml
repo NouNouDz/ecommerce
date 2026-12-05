@@ -23,6 +23,7 @@ services:
     environment:
       PORT: 4000
       NODE_ENV: production
+      TZ: Africa/Algiers
       MONGODB_URI: mongodb://mongo:27017/dz_electronics_store
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deploy/.env}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in deploy/.env}
@@ -35,6 +36,12 @@ services:
       SATIM_TERMINAL_ID: ${SATIM_TERMINAL_ID:-}
       SATIM_RETURN_URL: ${SATIM_RETURN_URL:-}
       SATIM_FAIL_URL: ${SATIM_FAIL_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     volumes:
       - product_uploads:/app/backend/uploads
 

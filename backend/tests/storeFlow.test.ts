@@ -209,7 +209,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
     });
 
     expect(orderRes.status).toBe(201);
-    expect(orderRes.body.order.orderNumber).toMatch(/^CMD-/);
+    expect(orderRes.body.order.orderNumber).toMatch(/^[A-Z0-9]{10}$/);
     expect(orderRes.body.order.phone).toBe('+213550445566');
     expect(orderRes.body.order.subtotalDzd).toBe(170000);
     expect(orderRes.body.order.deliveryFeeDzd).toBe(400);
@@ -352,6 +352,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         commune: 'Alger Centre',
         address: '20 Rue Didouche Mourad',
         paymentMethod: 'satim',
+        source: 'mobile',
         acceptedTerms: true,
         captchaToken: 'valid-tok',
         captchaAnswer: 'WRONG',
@@ -365,6 +366,11 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         const target = String(url);
         if (target.endsWith('/register.do')) {
           const bodyStr = String(init?.body || '');
+          const sentParams = new URLSearchParams(bodyStr);
+          const sentOrderNumber = sentParams.get('orderNumber') || '';
+          const sentJsonParams = JSON.parse(sentParams.get('jsonParams') || '{}') as Record<string, string>;
+          expect(sentOrderNumber).toMatch(/^[A-Z0-9]{1,10}$/);
+          expect(sentJsonParams.udf1).toMatch(/^[A-Z0-9]{1,10}$/);
           expect(bodyStr).toContain('currency=012');
           expect(bodyStr).toContain('amount=8540000');
           return new Response(
@@ -404,6 +410,8 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         items: [{ productId, variantName: 'Noir', quantity: 1 }],
       });
       expect(satimOrder.status).toBe(201);
+      expect(satimOrder.body.order.orderNumber).toMatch(/^[A-Z0-9]{1,10}$/);
+      expect(satimOrder.body.order.source).toBe('web');
       expect(satimOrder.body.redirectUrl).toContain('SATIM-TX-APPROVED-1');
 
       const confirmRes = await request(app)
@@ -414,6 +422,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
       expect(confirmRes.body.order.paymentStatus).toBe('paid');
       expect(confirmRes.body.order.orderStatus).toBe('confirmed');
       expect(confirmRes.body.order.satimReceipt.approvalCode).toBe('991234');
+      expect(confirmRes.body.order.satimReceipt.pan).toBeUndefined();
       expect(confirmRes.body.satimMessage).toBe('Votre paiement a été accepté');
 
       // PDF download returns valid PDF binary
@@ -459,6 +468,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         commune: 'Alger Centre',
         address: '5 Avenue Pasteur',
         paymentMethod: 'satim',
+        source: 'mobile',
         acceptedTerms: true,
         captchaToken: 'valid-tok',
         captchaAnswer: 'ABCDE',
@@ -471,6 +481,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         .send({ orderId: 'SATIM-TX-REJECTED-3' });
       expect(rejected3Confirm.status).toBe(200);
       expect(rejected3Confirm.body.paid).toBe(false);
+      expect(rejected3Confirm.body.order.source).toBe('mobile');
       expect(rejected3Confirm.body.satimMessage).toBe(
         'Votre transaction a été rejetée / Your transaction was rejected / تم رفض معاملتك',
       );
@@ -507,6 +518,7 @@ describe('E-Commerce Store End-to-End API Flow', () => {
         commune: 'Alger Centre',
         address: '12 Rue Tripoli',
         paymentMethod: 'satim',
+        source: 'mobile',
         acceptedTerms: true,
         captchaToken: 'valid-tok',
         captchaAnswer: 'ABCDE',
