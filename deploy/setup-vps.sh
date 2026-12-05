@@ -133,18 +133,38 @@ else
     --email "$LETSENCRYPT_EMAIL" --domain "$DOMAIN"
 fi
 
+ensure_swap() {
+  if [[ -n "$(swapon --show --noheadings 2>/dev/null || true)" ]]; then
+    return 0
+  fi
+  if [[ ! -f /swapfile ]]; then
+    fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile || true
+  if ! grep -q '^/swapfile ' /etc/fstab 2>/dev/null; then
+    printf '/swapfile none swap sw 0 0\n' >> /etc/fstab
+  fi
+}
+
+ensure_swap
+
+export COMPOSE_PARALLEL_LIMIT=1
 compose=(docker compose --env-file "$DEPLOY_DIR/.env" -f "$DEPLOY_DIR/docker-compose.yml")
 "${compose[@]}" up -d mongo
 "${compose[@]}" up -d --wait --wait-timeout 120 mongo
+"${compose[@]}" build backend
 if [[ ! -f "$INSTALL_DIR/.setup-seeded" ]]; then
   "${compose[@]}" run --rm backend node dist/scripts/seed.js
   touch "$INSTALL_DIR/.setup-seeded"
 fi
+"${compose[@]}" build web
 if [[ "$HOST_NGINX_ACTIVE" == true ]]; then
-  "${compose[@]}" up -d --build
+  "${compose[@]}" up -d
   "$DEPLOY_DIR/configure-host-nginx.sh"
 else
-  "${compose[@]}" --profile standalone up -d --build
+  "${compose[@]}" --profile standalone up -d
 fi
 
 install -m 0755 -d /etc/letsencrypt/renewal-hooks/deploy

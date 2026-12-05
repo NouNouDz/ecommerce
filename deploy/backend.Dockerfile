@@ -1,6 +1,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
+ENV NODE_OPTIONS="--max-old-space-size=512"
+
 COPY shared/package*.json ./shared/
 COPY shared/tsconfig.json ./shared/
 COPY shared/src ./shared/src
@@ -18,7 +20,8 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 ENV TZ=Africa/Algiers
 
-COPY --from=builder /app/shared ./../shared
+COPY --from=builder /app/shared/package.json ./../shared/package.json
+COPY --from=builder /app/shared/dist ./../shared/dist
 COPY --from=builder /app/backend/package*.json ./
 COPY --from=builder /app/backend/node_modules ./node_modules
 COPY --from=builder /app/backend/dist ./dist

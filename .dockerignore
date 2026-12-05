@@ -15,6 +15,12 @@
 **/*.key
 **/*.p12
 **/*.pfx
+**/*.apk
+**/*.aab
+mobile
+**/android
+**/ios
+.setup-seeded
 backend/uploads/*
 !backend/uploads/catalog/
 !backend/uploads/catalog/**

@@ -104,6 +104,14 @@ curl -I https://YOUR_DOMAIN
 
 The generated `deploy/.env` is root-readable only, so run Compose with `sudo`.
 
+To rebuild safely on low-RAM VPS hosts after `git pull` (configures 2 GB swap if absent and builds `backend` then `web` sequentially instead of in parallel):
+
+```bash
+cd /opt/ecommerce
+sudo git pull --ff-only origin main
+sudo bash deploy/rebuild.sh
+```
+
 ---
 
 ## Verification Tests

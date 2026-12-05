@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname, '..'),
   },
+  experimental: {
+    // Keep production builds memory-bounded on small VPS instances
+    cpus: 1,
+    memoryBasedWorkersCount: true,
+    webpackMemoryOptimizations: true,
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
