@@ -73,15 +73,10 @@ function PaymentReturnContent() {
         if (res.order.source === 'mobile' && typeof window !== 'undefined') {
           const txId =
             res.order.satimReceipt?.orderId || res.order.satimOrderId || satimOrderId;
-          if (!searchParams.get('appTried')) {
-            const currentUrl = new URL(window.location.href);
-            currentUrl.searchParams.set('appTried', '1');
-            const deepLinkUrl = buildMobileAppDeepLink(
-              txId ? { screen: 'verify', orderId: txId } : { screen: 'checkout' },
-              currentUrl.toString(),
-            );
-            window.location.replace(deepLinkUrl);
-          }
+          const deepLinkUrl = buildMobileAppDeepLink(
+            txId ? { screen: 'verify', orderId: txId } : { screen: 'checkout' },
+          );
+          window.location.href = deepLinkUrl;
         }
       })
       .catch((err: any) => {
@@ -223,6 +218,17 @@ function PaymentReturnContent() {
             {pickLocalized(statusMeta.labelFr, statusMeta.labelAr, locale)}
           </span>
         </div>
+
+        {isMobileOrder && (
+          <div className="mt-5 print:hidden">
+            <a
+              href={appVerifyUrl}
+              className="inline-flex items-center justify-center rounded-full bg-[#0071E3] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0077ED]"
+            >
+              {isAr ? 'العودة إلى التطبيق' : 'Retourner dans l’application'}
+            </a>
+          </div>
+        )}
       </div>
 
       {/* SATIM Official Receipt Card */}

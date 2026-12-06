@@ -36,16 +36,13 @@ function PaymentFailedContent() {
         );
         if (res.order.source === 'mobile') {
           setIsMobileOrder(true);
-          if (typeof window !== 'undefined' && !searchParams.get('appTried')) {
+          if (typeof window !== 'undefined') {
             const txId =
               res.order.satimReceipt?.orderId || res.order.satimOrderId || satimOrderId;
-            const currentUrl = new URL(window.location.href);
-            currentUrl.searchParams.set('appTried', '1');
             const deepLinkUrl = buildMobileAppDeepLink(
               txId ? { screen: 'verify', orderId: txId } : { screen: 'checkout' },
-              currentUrl.toString(),
             );
-            window.location.replace(deepLinkUrl);
+            window.location.href = deepLinkUrl;
           }
         }
       })

@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { OrderDTO } from '@store/shared';
+import type { OrderDTO, StoreSettingsDTO } from '@store/shared';
+import * as Print from 'expo-print';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Image,
   KeyboardAvoidingView,
@@ -22,6 +24,7 @@ import { useMobileLanguage } from '../../src/context/LanguageContext';
 import { useAndroidKeyboardPadding } from '../../src/hooks/useAndroidKeyboardPadding';
 import { mobileApiClient } from '../../src/lib/api';
 import { notifyOrderConfirmed } from '../../src/lib/notifications';
+import { buildPrintableReceiptHtml } from '../../src/lib/receiptPrint';
 
 function formatAlgeriaDateTime(isoOrDate: string | Date): string {
   const date = new Date(isoOrDate);
@@ -75,6 +78,8 @@ export default function MobileSatimVerifyScreen() {
   const [verifiedAttempted, setVerifiedAttempted] = useState(false);
   const [paidOrder, setPaidOrder] = useState<OrderDTO | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [storeConfig, setStoreConfig] = useState<StoreSettingsDTO | null>(null);
+  const [printing, setPrinting] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailMsg, setEmailMsg] = useState('');
@@ -179,6 +184,38 @@ export default function MobileSatimVerifyScreen() {
     };
   }, [currentOrderId, router]);
 
+  useEffect(() => {
+    mobileApiClient.getStoreConfig().then(setStoreConfig).catch(() => {});
+  }, []);
+
+  const handlePrintReceipt = async () => {
+    if (!paidOrder || printing) return;
+    setPrinting(true);
+    try {
+      const receipt = paidOrder.satimReceipt;
+      const txId = receipt?.orderId || paidOrder.satimOrderId || String(currentOrderId);
+      const respDesc =
+        receipt?.respCodeDesc || receipt?.actionCodeDescription || statusMessage;
+      const txDateTime = formatAlgeriaDateTime(receipt?.verifiedAt || paidOrder.updatedAt);
+      const html = buildPrintableReceiptHtml({
+        order: paidOrder,
+        txId,
+        respDesc,
+        txDateTime,
+        locale,
+        storeConfig,
+      });
+      await Print.printAsync({ html });
+    } catch (err: any) {
+      Alert.alert(
+        isAr ? 'خطأ' : 'Impression',
+        err?.message || (isAr ? 'تعذر فتح شاشة الطباعة.' : 'Impossible d’ouvrir l’impression.'),
+      );
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   const handleSendEmail = async () => {
     const cleanEmail = emailInput.trim();
     const targetOrderId = paidOrder?.satimOrderId || paidOrder?.satimReceipt?.orderId || currentOrderId;
@@ -273,9 +310,27 @@ export default function MobileSatimVerifyScreen() {
             </View>
 
             <Pressable
-              onPress={() => Linking.openURL(mobileApiClient.getSatimReceiptPdfUrl(txId, locale))}
-              style={styles.primaryBtn}
+              onPress={handlePrintReceipt}
+              disabled={printing}
+              style={[styles.secondaryBtn, styles.actionRow, printing && { opacity: 0.6 }]}
             >
+              {printing ? (
+                <ActivityIndicator color="#1D1D1F" />
+              ) : (
+                <>
+                  <Ionicons name="print-outline" size={18} color="#1D1D1F" />
+                  <Text style={styles.secondaryBtnText}>
+                    {isAr ? 'طباعة الوصل' : 'Imprimer le reçu'}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => Linking.openURL(mobileApiClient.getSatimReceiptPdfUrl(txId, locale))}
+              style={[styles.primaryBtn, styles.actionRow]}
+            >
+              <Ionicons name="download-outline" size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>
                 {isAr ? 'تحميل الوصل PDF' : 'Télécharger le reçu PDF'}
               </Text>
@@ -450,5 +505,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryBtnText: { color: '#1D1D1F', fontSize: 14, fontWeight: '600' },
+  actionRow: { flexDirection: 'row', gap: 8 },
   rtlText: { textAlign: 'right', writingDirection: 'rtl' },
 });
