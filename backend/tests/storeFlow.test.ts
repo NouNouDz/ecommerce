@@ -425,6 +425,14 @@ describe('E-Commerce Store End-to-End API Flow', () => {
       expect(confirmRes.body.order.satimReceipt.pan).toBeUndefined();
       expect(confirmRes.body.satimMessage).toBe('Votre paiement a été accepté');
 
+      // Repeat confirmation (browser callback -> app deep link) returns saved confirmed order cleanly
+      const repeatConfirmRes = await request(app)
+        .post('/api/orders/satim/confirm')
+        .send({ orderId: 'SATIM-TX-APPROVED-1' });
+      expect(repeatConfirmRes.status).toBe(200);
+      expect(repeatConfirmRes.body.paid).toBe(true);
+      expect(repeatConfirmRes.body.order.orderNumber).toBe(satimOrder.body.order.orderNumber);
+
       // PDF download returns valid PDF binary
       const pdfRes = await request(app).get('/api/orders/satim/receipt/SATIM-TX-APPROVED-1/pdf');
       expect(pdfRes.status).toBe(200);

@@ -26,6 +26,7 @@ import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useStoreConfig } from '@/context/StoreConfigContext';
 import { apiClient, resolveImageUrl } from '@/lib/api';
+import { buildMobileAppDeepLink } from '@/lib/mobileDeepLink';
 
 function PaymentReturnContent() {
   const searchParams = useSearchParams();
@@ -72,20 +73,14 @@ function PaymentReturnContent() {
         if (res.order.source === 'mobile' && typeof window !== 'undefined') {
           const txId =
             res.order.satimReceipt?.orderId || res.order.satimOrderId || satimOrderId;
-          const rnWebView = (
-            window as unknown as {
-              ReactNativeWebView?: { postMessage: (msg: string) => void };
-            }
-          ).ReactNativeWebView;
-          if (rnWebView) {
-            rnWebView.postMessage(
-              JSON.stringify({ type: 'SATIM_CALLBACK', paid: res.paid, orderId: txId }),
+          if (!searchParams.get('appTried')) {
+            const currentUrl = new URL(window.location.href);
+            currentUrl.searchParams.set('appTried', '1');
+            const deepLinkUrl = buildMobileAppDeepLink(
+              txId ? { screen: 'verify', orderId: txId } : { screen: 'checkout' },
+              currentUrl.toString(),
             );
-          } else {
-            const appUrl = txId
-              ? `gsfsimou://order/satim-verify?orderId=${encodeURIComponent(txId)}`
-              : 'gsfsimou://checkout';
-            window.location.href = appUrl;
+            window.location.replace(deepLinkUrl);
           }
         }
       })
@@ -172,7 +167,7 @@ function PaymentReturnContent() {
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             {isMobileOrder ? (
               <a
-                href="gsfsimou://checkout"
+                href={buildMobileAppDeepLink({ screen: 'checkout' })}
                 className="rounded-full bg-[#1D1D1F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-black"
               >
                 {isAr ? 'العودة إلى الدفع في التطبيق' : 'Retour au checkout (Application)'}
@@ -203,7 +198,7 @@ function PaymentReturnContent() {
   const isMobileOrder = order.source === 'mobile';
   const receipt = order.satimReceipt;
   const txOrderId = receipt?.orderId || order.satimOrderId || satimOrderId;
-  const appVerifyUrl = `gsfsimou://order/satim-verify?orderId=${encodeURIComponent(txOrderId)}`;
+  const appVerifyUrl = buildMobileAppDeepLink({ screen: 'verify', orderId: txOrderId });
   const respDesc =
     receipt?.respCodeDesc || receipt?.actionCodeDescription || satimMessage;
 

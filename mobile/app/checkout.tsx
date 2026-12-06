@@ -17,6 +17,7 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -164,14 +165,25 @@ export default function MobileCheckoutScreen() {
       });
 
       if (res.redirectUrl && res.order.satimOrderId) {
-        // Open CIB / EDAHABIA payment page inside the in-app WebView (no external browser)
+        // Settle app on verification screen behind external browser, then open external navigator
         router.replace({
           pathname: '/order/satim-verify',
           params: {
             orderId: res.order.satimOrderId,
             paymentUrl: res.redirectUrl,
+            awaitReturn: '1',
           },
         });
+        try {
+          await Linking.openURL(res.redirectUrl);
+        } catch {
+          Alert.alert(
+            isAr ? 'تنبيه' : 'Redirection',
+            isAr
+              ? 'تعذر فتح المتصفح الخارجي تلقائياً.'
+              : 'Impossible d’ouvrir le navigateur externe automatiquement.',
+          );
+        }
         return;
       }
 

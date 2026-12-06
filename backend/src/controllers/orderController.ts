@@ -399,6 +399,41 @@ export async function confirmSatimOrder(req: Request, res: Response): Promise<vo
   }
 
   const effectiveLocale = order.locale || locale;
+
+  // Return persisted terminal state idempotently so repeat callbacks (browser -> app deep link) stay fast & reliable
+  if (order.paymentStatus === 'paid' && order.satimReceipt?.orderId) {
+    res.json({
+      verified: true,
+      paid: true,
+      order: toOrderDTO(order, true),
+      satimMessage:
+        order.satimReceipt.respCodeDesc ||
+        order.satimReceipt.actionCodeDescription ||
+        (effectiveLocale === 'ar'
+          ? 'تم قبول معاملتك بنجاح.'
+          : 'Votre transaction a été acceptée.'),
+    });
+    return;
+  }
+
+  if (order.paymentStatus === 'failed' && order.orderStatus === 'cancelled' && order.satimReceipt?.orderId) {
+    const isStatus3Rejection =
+      order.satimReceipt.respCode === '00' &&
+      order.satimReceipt.errorCode === '0' &&
+      order.satimReceipt.orderStatus === 3;
+    res.json({
+      verified: true,
+      paid: false,
+      order: toOrderDTO(order, true),
+      satimMessage: isStatus3Rejection
+        ? 'Votre transaction a été rejetée / Your transaction was rejected / تم رفض معاملتك'
+        : order.satimReceipt.respCodeDesc ||
+          order.satimReceipt.actionCodeDescription ||
+          (effectiveLocale === 'ar' ? 'تم رفض المعاملة.' : 'Votre transaction a été refusée.'),
+    });
+    return;
+  }
+
   const verification = await satimProvider.confirmOrder(orderId, effectiveLocale);
 
   if (verification.paid) {

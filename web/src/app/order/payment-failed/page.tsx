@@ -7,6 +7,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { Satim3020Logo } from '@/components/CibEdahabiaLogos';
 import { useLanguage } from '@/context/LanguageContext';
 import { apiClient } from '@/lib/api';
+import { buildMobileAppDeepLink } from '@/lib/mobileDeepLink';
 
 function PaymentFailedContent() {
   const searchParams = useSearchParams();
@@ -35,21 +36,16 @@ function PaymentFailedContent() {
         );
         if (res.order.source === 'mobile') {
           setIsMobileOrder(true);
-          if (typeof window !== 'undefined') {
+          if (typeof window !== 'undefined' && !searchParams.get('appTried')) {
             const txId =
               res.order.satimReceipt?.orderId || res.order.satimOrderId || satimOrderId;
-            const rnWebView = (
-              window as unknown as {
-                ReactNativeWebView?: { postMessage: (msg: string) => void };
-              }
-            ).ReactNativeWebView;
-            if (rnWebView) {
-              rnWebView.postMessage(
-                JSON.stringify({ type: 'SATIM_CALLBACK', paid: false, orderId: txId }),
-              );
-            } else {
-              window.location.href = `gsfsimou://order/satim-verify?orderId=${encodeURIComponent(txId)}`;
-            }
+            const currentUrl = new URL(window.location.href);
+            currentUrl.searchParams.set('appTried', '1');
+            const deepLinkUrl = buildMobileAppDeepLink(
+              txId ? { screen: 'verify', orderId: txId } : { screen: 'checkout' },
+              currentUrl.toString(),
+            );
+            window.location.replace(deepLinkUrl);
           }
         }
       })
@@ -96,7 +92,7 @@ function PaymentFailedContent() {
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           {isMobileOrder ? (
             <a
-              href="gsfsimou://checkout"
+              href={buildMobileAppDeepLink({ screen: 'checkout' })}
               className="rounded-full bg-[#1D1D1F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-black"
             >
               {isAr ? 'العودة إلى الدفع في التطبيق' : 'Retour au checkout (Application)'}
